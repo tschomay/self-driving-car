@@ -588,6 +588,21 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 
 **Prediction (owner, before the practice-lap test):** "I think it should help. If it hurts high grip then we need to train better to learn the difference"
 
+### E7p — Practice laps with a notebook (`sdc/phase47/practice.py`, `e7.py --set practice=3`)
+
+- **Setup:** each training run is 1–3 practice laps, then the race lap, on the same loop with the same physics. Memory carries through.
+  - **Practice laps are free:** progress reward only. A crash restarts the next lap.
+  - **An input flags practice.**
+  - **Scripted kicks:** every practice lap opens with a 0.5 s full-throttle launch from rest. On straights at 2–8 m/s, 0.3 s kicks follow at least 2 s apart. Kick steps are left out of the policy loss.
+  - **Notebook inputs, from the car's own sensors:** mean launch wheelspin (motor-speed rise minus the integrated accelerometer), median kick wheelspin, kick count. They persist into the race lap.
+  - **Starting point:** E7c (actor and trained coach). New input weights start at zero.
+  - 16 h on 2 workers. Evaluated with 2 practice laps.
+- **Calibration** (E7c driving, 40 train loops): launch wheelspin is 6.5 m/s at grip < 0.75, 4.9 at 0.75–0.9, 3.5 at 0.9–1.05 and 3.4 above (correlation with grip −0.77). Mid-lap kicks are noisy (−0.31): the car is rarely slow on a straight, and slopes fool the accelerometer.
+
+### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
+
+The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.
+
 ### Owner on racing lines (2026-11-28)
 
 "Watching the replay I see two behaviors that mean I could race better than this car. First, it seems to aim for the center line. Sometimes it makes big corrections to get there. I think that's what the teacher does and it makes sense because it maximizes buffer of track space. But a human driver would aim for more of a racing line - enter corners wide, turn early, hit the apex, etc. Rarely do I actually aim for the the center line. I almost always want to be near an edge. Perhaps related, I see the car turning late instead of early. Like it's well into the corner and goes oh crap I'd better turn! My hope was that the teacher would teach it to get around the track and use its controls. And then RL would get it finding these tricks for how to really race. I don't think we've gotten there. Although I did say that it finally looks more like racing. I think that's because there are corners where I see it slide and counter steer. And it appears to be attacking the track a little more."

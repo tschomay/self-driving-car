@@ -47,6 +47,8 @@ from sdc.phase47.train_residual import env_kw
 KAP_AHEAD = np.arange(0.0, 30.1, 2.0)                                   # 16 curvature samples
 H_AHEAD = np.concatenate([np.arange(0.5, 12.1, 0.5), np.arange(14.0, 30.1, 2.0)])   # 24 + 9 height samples
 KINDS = ("double", "drop", "table")
+LINE_AHEAD = np.array([0.0, 5.0, 10.0, 15.0, 20.0])                    # worn track: race-line offsets ahead
+SURF_DIM = 4 + len(LINE_AHEAD) + 1                                       # tyre grip x4, line ahead, track state
 OBS_DIM = 14 + len(KAP_AHEAD) + len(H_AHEAD) + 8 + 3
 CRASH_PEN, FINISH_BONUS = 50.0, 50.0
 PREVIEW = None      # E6a: metres of track ahead the driver sees (None: all 30 m); beyond it reads as flat, straight, no jump
@@ -55,6 +57,9 @@ MARGIN = 0.0        # per-step cost for running near the lane edge (|y| > 1.0 m 
 TEACHER = dict(TRUGGY, jump_v={"double": 7.4}, a_lat=3.5, a_brake=3.5)
 if __import__("sdc.phase47.train_residual", fromlist=["REAL"]).REAL in ("truggy2", "truggy3"):   # full-size truggy: air_teacher.py
     TEACHER = dict(TEACHER, jump_v={"double": 7.8})
+SURF = __import__("sdc.phase47.train_residual", fromlist=["REAL"]).REAL == "truggy3"   # worn track: groove inputs
+if SURF:
+    OBS_DIM += SURF_DIM
 CFG = dict(workers=4, cars=32, n_steps=256, batch_size=4096, n_epochs=5, lr=1e-4, gamma=0.995, lam=0.95, clip=0.2,
            vf_coef=0.5, max_grad_norm=0.5, std=0.15, hidden=(256, 256), bc_rounds=4, bc_steps=200_000,
            bc_epochs=10, critic_warmup=1_000_000, eval_every=3_000_000, eval0=True, crash_pen=CRASH_PEN, init=None, margin=0.0, preview=None)
@@ -104,8 +109,16 @@ def priv_obs(car):
         o += [np.clip(d / 20, -0.5, 3), np.clip((d + j.lip - j.start) / 20, -1, 3),
               np.clip((d + j.land_start - j.start) / 20, -1, 3), j.design_speed / 10]
         o += [float(j.kind == k) for k in KINDS] + [j.height]
+    if SURF:   # worn track: the groove's grip under each tyre, where the race line is ahead, the track state
+        sf = car.surface
+        xy = car.d.xpos[car._wheel_bodies]
+        o += list((sf.grip_at(xy[:, 0], xy[:, 1]) - 1.0) * 5)
+        n = len(sf.dline)
+        i = np.rint((s + LINE_AHEAD) / c.ds).astype(int) % n
+        o += list((st["y"] - sf.dline[i]))
+        o += [sf.tau]
     p = car.phys
-    o += [p.friction, p.mass, p.motor]
+    o += [p.friction, p.mass, p.motor]   # keep last: e7.GRIP_I reads friction at -3
     return np.asarray(o, np.float32)
 
 

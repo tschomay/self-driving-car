@@ -13,7 +13,7 @@ import { canvasTexture } from './terrainart.js';
 import { WHEEL_R, CORNER, MOUNT_Z, WHEELS } from './carmodel.js';
 
 const TIRE_W = 0.06;            // looks: a truggy's wide tire (the sim's capsule tread is 3 cm plus round shoulders)
-const RIM_R = 0.035;
+const RIM_R = 0.0335;            // the tyre's bead sits on the rim: profile below starts and ends at this radius
 const HUB_Y = 0.106;            // |y| of the hub carrier's inner face (wheel centre at 0.14)
 
 let shared = null;
@@ -23,13 +23,13 @@ function sharedAssets() {
   // Height: mini pins on the tread, raised lettering on both sidewalls. Colour: rubber, a little lighter on the sidewalls.
   const tread = tireTextures();
   // tire: a lathe profile (radius, y) with rounded shoulders and a little sidewall bulge
-  const prof = [[0.033, -0.028], [0.043, -0.0305], [0.0505, -0.0302], [0.0542, -0.0265], [0.0552, -0.019], [0.0552, 0.019], [0.0542, 0.0265], [0.0505, 0.0302], [0.043, 0.0305], [0.033, 0.028]]
+  const prof = [[RIM_R, -0.0285], [0.043, -0.0305], [0.0505, -0.0302], [0.0542, -0.0265], [0.0552, -0.019], [0.0552, 0.019], [0.0542, 0.0265], [0.0505, 0.0302], [0.043, 0.0305], [RIM_R, 0.0285]]
     .map(([r, y]) => new THREE.Vector2(r, y));
   const tireGeo = new THREE.LatheGeometry(prof, 64);
   // the lathe's u runs around the wheel and v across the profile: tread pins wrap around the tire
   shared = {
     tireGeo,
-    tireMat: new THREE.MeshStandardMaterial({ map: tread.map, normalMap: tread.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.9 }),
+    tireMat: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: tread.map, normalMap: tread.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.9 }),
     carbon: new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.5, metalness: 0.35 }),
     alu: new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.32, metalness: 0.9 }),
     gun: new THREE.MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.35, metalness: 0.85 }),
@@ -308,8 +308,11 @@ export function makeCar(color, { ghost = false, number = 1, wheelColor = 0xf3f2e
     const wheel = new THREE.Group(), spin = new THREE.Group();
     const tire = new THREE.Mesh(A.tireGeo, M(A.tireMat)); tire.castShadow = !ghost; spin.add(tire);
     if (!ghost) {
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(RIM_R, RIM_R, TIRE_W * 0.92, 32, 1, true), wheelMat); spin.add(rim);
-      const dish = new THREE.Mesh(new THREE.CircleGeometry(RIM_R, 32), new THREE.MeshStandardMaterial({ map: dishTexture(wheelColor), roughness: 0.38 }));
+      // the rim barrel spans bead to bead, drawn both sides: the dish is recessed, so its inside face is in view
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(RIM_R, RIM_R, 0.057, 32, 1, true), new THREE.MeshStandardMaterial({ color: wheelColor, roughness: 0.42, side: THREE.DoubleSide })); spin.add(rim);
+      const back = new THREE.Mesh(new THREE.CircleGeometry(RIM_R, 32), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.7, side: THREE.DoubleSide }));
+      back.position.y = -sy * 0.026; back.rotation.x = Math.PI / 2; spin.add(back);   // the wheel's inner face: no seeing through
+      const dish = new THREE.Mesh(new THREE.CircleGeometry(RIM_R, 32), new THREE.MeshStandardMaterial({ map: dishTexture(wheelColor), roughness: 0.38, side: THREE.DoubleSide }));
       dish.position.y = sy * TIRE_W * 0.16; dish.rotation.x = sy * -Math.PI / 2; spin.add(dish);
       const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 6), A.gun);
       hex.position.y = sy * (TIRE_W * 0.16 + 0.004); spin.add(hex);

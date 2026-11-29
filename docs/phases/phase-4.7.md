@@ -610,6 +610,20 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
   Not the predicted pattern: low grip barely moved; the gain is at mid and high grip. E7p also trained 16 h more than E7c, so part of the gain may be training, not practice. The grip probe reads grip well, so the car knows it is slick but doesn't drive differently enough.
 - **Owner, on what to change first on a slick track:** "Probably throttle first, then speed in corners. Typically a slick track just means to be light on the throttle, especially in corners"
 - **Prediction (owner, before measuring where E7p crashes):** "That seems easy to learn so I think the car is doing it right and it isn't enough. We should quantify where crashes are happening and maybe watch the car race a bit. I wouldn't be surprised if it's having a hard time recovering from jumps or something else where it relies on being able to correct rather than drive smoothly."
+- **18M checkpoint, 5 passes, 2 practice laps:** 461/750 finished (crash 38.5%), lap 23.54 s, **race 524.7 s** (low grip 66% / 569.0 s, mid 29% / 512.5 s, high 18% / 491.0 s). The best E7p car. With 10 practice laps (21M) it scores 531.2 s against 526.6 s with 2: it trained on 1–3, and 2 already fill the notebook.
+- **Where it crashes** (`python -m sdc.phase47.practice where` → `runs/p48-where-p48e7p.pkl`, 18M, 2 practice laps; failures per 100 race laps):
+
+  | Place | Teacher low / all | E7c low / all | E7p low / all |
+  |---|---|---|---|
+  | In the air or < 1 s after touchdown | 0.4 / 1.2 | 8.2 / 5.8 | 8.2 / 6.4 |
+  | 1–3 s after touchdown | 9.0 / 5.5 | 31.8 / 15.3 | 34.3 / 14.9 |
+  | Corner | 5.7 / 1.9 | 28.2 / 22.9 | 18.4 / 12.3 |
+  | Other | 4.1 / 2.0 | 5.3 / 3.9 | 8.2 / 6.0 |
+  | **Total** | 19.2 / 10.5 | 73.5 / 48.0 | 69.0 / 39.6 |
+
+  E7p's gain over E7c is corners (22.9 → 12.3); landings didn't move. On low grip, 20% of E7p's landings end in a crash within 3 s (teacher 3%).
+- **What those after-landing crashes are** (low grip, medians): not the teacher's kind. The teacher's are spins on a straight (yaw 96° at the end, 1.9 s after touchdown). E7p's come 2.5 s and 16 m after touchdown, with the car only 14° off the lane direction, at 8.8 m/s, and 93% have a sharp turn (median 0.26 /m) just ahead: it lands, keeps accelerating (throttle 0.66 vs the teacher's 0.51 after touchdown) and runs wide at the next corner. It takes off 0.8 m/s faster than the teacher and lands 0.3 m off centre (teacher 0.1).
+- Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 

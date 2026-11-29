@@ -628,6 +628,10 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
   - E7p drives the same on low and high grip: throttle 0.77–0.81 for the first second, braking starts about 1.5 s after touchdown, speed peaks at 8.3–8.4 m/s. Crashes 27% of these on low grip, 3% on high.
   - The teacher is lighter (peak throttle 0.65 low / 0.79 high), peaks at 7.1 m/s, and brakes at about the same time. Crashes 3% low, 1% high.
   - So E7p reads grip (the probe) but its landing-to-corner driving doesn't use it.
+- **Why it might not have learned:** training draws grip from 0.7–1.1 (`real.RANGES["train"]`); the test draws 0.55–1.25. Grip below 0.7, a third of the low-grip test runs, never happens in training, and a slick landing into a tight corner is rare.
+- **Owner's pick:** "Go with 1" (train with low grip drawn more often, over a drill or a braking reward). **Prediction (owner):** "I think it learns to brake after landing"
+- **E7s** (`runs/p48-e7s`, `e7.py --set slick=1 --set start=runs/p48-e7p/ckpt/18087936.pt`): E7p's 18M car continued on `real.RANGES["slick"]`: the train range, but half the runs draw grip from 0.55–0.8 (56% of runs at ≤ 0.78, against 33% in the test). Starts from the 18M actor with E7p's final coach and grip probe. 12 h, 2 workers.
+- **E7q** (`runs/p48-e7q`): the control. The same start and length on the usual train range, so extra training alone can be told apart from more slick runs.
 - Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)

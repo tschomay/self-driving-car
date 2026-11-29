@@ -52,9 +52,10 @@ from sdc.phase47.train_residual import env_kw
 
 CFG = dict(workers=4, cars=32, n_steps=256, n_seq_batch=64, n_epochs=4, lr=3e-5, critic_lr=1e-4, gamma=0.995,
            lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, critic_warmup=1_000_000, eval_every=3_000_000,
-           crash_pen=200.0, finish_bonus=50.0, grip_coef=0.0, practice=0, eval_k=2, actor="runs/p47-e5-s0", critic="runs/p47-racer-s1/ckpt/3014656.pt")
+           crash_pen=200.0, finish_bonus=50.0, grip_coef=0.0, practice=0, eval_k=2, slick=0, start="", actor="runs/p47-e5-s0", critic="runs/p47-racer-s1/ckpt/3014656.pt")
 CRASH_PEN, FINISH_BONUS = 200.0, 50.0
 PRACTICE = 0                                         # most practice laps per run (0: no practice laps)
+SLICK = 0                                            # 1: train on real.RANGES["slick"] (half the runs low grip)
 GRIP_I = -3                                          # rc.priv_obs ends with friction, mass, motor
 
 
@@ -67,7 +68,8 @@ def _t(x):
 def _worker(conn, seed, n, courses):
     torch.set_num_threads(1)
     rng = np.random.default_rng(seed)
-    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)), **env_kw(val=False))
+    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)),
+                     **dict(env_kw(val=False), **(dict(dr="slick") if SLICK else {})))
     ses = [pr.Session() for _ in range(n)]
     x0s = np.zeros(n)
     base = [None] * n
@@ -177,9 +179,10 @@ def score(path, obs_dim, procs=4, passes=2):
 # ---- training ----------------------------------------------------------------------------------------------------
 
 def train(out, seed=7, hours=9.0, **over):
-    global CRASH_PEN, FINISH_BONUS, PRACTICE
+    global CRASH_PEN, FINISH_BONUS, PRACTICE, SLICK
     cfg = {**CFG, **over}
     CRASH_PEN, FINISH_BONUS, PRACTICE = cfg["crash_pen"], cfg["finish_bonus"], cfg["practice"]   # read by the workers
+    SLICK = cfg["slick"]
     out = Path(out)
     (out / "ckpt").mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
@@ -215,6 +218,12 @@ def train(out, seed=7, hours=9.0, **over):
         log, steps, next_eval = r["log"], r["steps"], r["next_eval"]
         t0 -= r["wall"]
         print("resumed", steps, flush=True)
+    elif cfg["start"]:   # continue a finished run: its checkpoint's actor, its final coach and grip probe; fresh optimiser
+        net.load_state_dict(torch.load(cfg["start"]))
+        r = torch.load(Path(cfg["start"]).parent.parent / "resume.pt", weights_only=False)
+        critic.load_state_dict(r["critic"])
+        grip.load_state_dict(r["grip"])
+        print("started from", cfg["start"], flush=True)
 
     def evaluate(p):
         if PRACTICE:

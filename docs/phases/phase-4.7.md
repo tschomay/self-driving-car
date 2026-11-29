@@ -623,6 +623,11 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 
   E7p's gain over E7c is corners (22.9 → 12.3); landings didn't move. On low grip, 20% of E7p's landings end in a crash within 3 s (teacher 3%).
 - **What those after-landing crashes are** (low grip, medians): not the teacher's kind. The teacher's are spins on a straight (yaw 96° at the end, 1.9 s after touchdown). E7p's come 2.5 s and 16 m after touchdown, with the car only 14° off the lane direction, at 8.8 m/s, and 93% have a sharp turn (median 0.26 /m) just ahead: it lands, keeps accelerating (throttle 0.66 vs the teacher's 0.51 after touchdown) and runs wide at the next corner. It takes off 0.8 m/s faster than the teacher and lands 0.3 m off centre (teacher 0.1).
+- **Owner, on a slick jump that lands into a tight corner:** "Land and brake right away, lighter on throttle. Generally I let off throttle rather then brake. This is a scenario where I'd brake"
+- **What the cars do there** (touchdowns with a turn sharper than 0.2 /m within 20 m; throttle per 0.25 s after touchdown):
+  - E7p drives the same on low and high grip: throttle 0.77–0.81 for the first second, braking starts about 1.5 s after touchdown, speed peaks at 8.3–8.4 m/s. Crashes 27% of these on low grip, 3% on high.
+  - The teacher is lighter (peak throttle 0.65 low / 0.79 high), peaks at 7.1 m/s, and brakes at about the same time. Crashes 3% low, 1% high.
+  - So E7p reads grip (the probe) but its landing-to-corner driving doesn't use it.
 - Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)

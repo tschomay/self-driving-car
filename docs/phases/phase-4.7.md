@@ -598,10 +598,23 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
   - **Starting point:** E7c (actor and trained coach). New input weights start at zero.
   - 16 h on 2 workers. Evaluated with 2 practice laps.
 - **Calibration** (E7c driving, 40 train loops): launch wheelspin is 6.5 m/s at grip < 0.75, 4.9 at 0.75–0.9, 3.5 at 0.9–1.05 and 3.4 above (correlation with grip −0.77). Mid-lap kicks are noisy (−0.31): the car is rarely slow on a straight, and slopes fool the accelerometer.
+- 2-pass race estimates (2 practice laps): 538 s at start, 535 at 3M, 533 at 6M, 532 at 9M, 539 at 12M, 536 at 15M, 528 at 18M, 524 at 21.1M, 536 at 24M, 536 at 28M (end). In training the grip probe's error fell from 0.59 to 0.015.
+- **Result, 21.1M checkpoint, 5 passes, 2 practice laps:** 453/750 finished (crash 39.6%), lap 23.56 s, **race 526.6 s**: 16 s ahead of E7c and 38 s ahead of the teacher. Practice laps crash 56% of the time (they are free).
+
+  | Grip | E7c crash / race | E7p crash / race |
+  |---|---|---|
+  | Low (≤ 0.78) | 74% / 587.7 s | 71% / 580.4 s |
+  | Mid | 39% / 532.6 s | 30% / 512.4 s |
+  | High (> 1.02) | 30% / 507.2 s | 15% / 485.8 s |
+
+  Not the predicted pattern: low grip barely moved; the gain is at mid and high grip. E7p also trained 16 h more than E7c, so part of the gain may be training, not practice. The grip probe reads grip well, so the car knows it is slick but doesn't drive differently enough.
+- **Owner, on what to change first on a slick track:** "Probably throttle first, then speed in corners. Typically a slick track just means to be light on the throttle, especially in corners"
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.
+
+- 2-pass race estimates: 584 s after copying the teacher, 555 at 3M, 540 at 6M, 528 at 9M, 523 at 12M, 524 at 15M, **512 at 15.8M** (end: 119/150 finished, lap 24.14 s), against the teacher's 579.5 s bar on the worn track. The end checkpoint is the coach for the `truggy3` sensor cars.
 
 ### Owner on racing lines (2026-11-28)
 

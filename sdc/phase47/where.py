@@ -105,7 +105,7 @@ class Capped:
 
 
 WHO_ID = dict(base=0, teacher=1, map=2, mapteacher=3, map_full=4, teacher_plus=5, e4=6, e4cap95=7, e4cap90=8, racer=9, e5=10, e6=11,
-              p48teacher=12, p48racer=13, p48e5=14, p48e7=15, p48e7c=16)
+              p48teacher=12, p48racer=13, p48e5=14, p48e7=15, p48e7c=16, p48e7p=17)
 
 
 def _drive(who, rep, course):

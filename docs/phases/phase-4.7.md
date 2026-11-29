@@ -609,6 +609,7 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 
   Not the predicted pattern: low grip barely moved; the gain is at mid and high grip. E7p also trained 16 h more than E7c, so part of the gain may be training, not practice. The grip probe reads grip well, so the car knows it is slick but doesn't drive differently enough.
 - **Owner, on what to change first on a slick track:** "Probably throttle first, then speed in corners. Typically a slick track just means to be light on the throttle, especially in corners"
+- **Prediction (owner, before measuring where E7p crashes):** "That seems easy to learn so I think the car is doing it right and it isn't enough. We should quantify where crashes are happening and maybe watch the car race a bit. I wouldn't be surprised if it's having a hard time recovering from jumps or something else where it relies on being able to correct rather than drive smoothly."
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 

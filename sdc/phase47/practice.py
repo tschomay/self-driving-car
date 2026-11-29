@@ -18,6 +18,7 @@ Extra inputs appended to the sensor car's: [practice flag, mean launch wheelspin
 < 0.75 to 3.4 m/s above 1.05 (correlation with grip -0.77); mid-lap kicks are noisier (-0.31).
 
     python -m sdc.phase47.practice calibrate [--runs 60]    # wheelspin reading vs the run's grip, with E7c driving
+    python -m sdc.phase47.practice where [--ckpt ... --k 2]  # race laps in where.py's format -> runs/p48-where-p48e7p.pkl
 """
 
 from __future__ import annotations
@@ -160,7 +161,8 @@ def _job(args):
     from sdc.jumps import env as je
     from sdc.phase47 import e7
     from sdc.phase47.lap_chaos import NOISE
-    course, starts, k, kw, rep = args
+    course, starts, k, kw, rep = args[:5]
+    record = len(args) > 5 and args[5]
     rng = np.random.default_rng(rep * 1000 + os.getpid())
     b = je.JumpBatch(1, courses=[course], **kw)
     car = b.cars[0]
@@ -171,6 +173,7 @@ def _job(args):
         base = car.reset(course, x0=x0)
         h, started = _NET.init_memory(1), torch.ones(1)
         crashes = 0
+        trace, takeoffs, was_air = [], [], False
         while True:
             obs = np.concatenate([base, se.extra()])
             with torch.no_grad():
@@ -178,6 +181,9 @@ def _job(args):
             started = torch.zeros(1)
             a = np.clip(np.tanh(mu.numpy()[0]) + rng.normal(0, NOISE, 2), -1, 1).astype(np.float32)
             a, _ = se.act(a, base)
+            if record and not se.practice:
+                _record(car, a, trace, takeoffs, was_air)
+                was_air = car.airborne
             _, term, trunc, reason = car.step(a, 0.0, b.max_steps, 0.0, 0.0)
             base = car.obs()
             se.after(base)
@@ -189,9 +195,41 @@ def _job(args):
                     continue
                 ep = car.summary(reason)
                 ep.update(practice_laps=k, practice_crashes=crashes, launch=list(se.starts), kicks=len(se.reads))
+                if record:
+                    ep = dict(who="p48e7p", rep=rep, course=course, start=x0, ep=ep, takeoffs=takeoffs,
+                              trace=np.array(trace, np.float32))
                 out.append(ep)
                 break
     return out
+
+
+def _record(car, a, trace, takeoffs, was_air):
+    """where.py's per-step record: takeoffs and a 0.1 s trace (the race lap only)."""
+    from sdc.phase47.where import STRIDE
+    st = car.state()
+    if car.airborne and not was_air:
+        takeoffs.append(dict(t=car.t, x=round(st["x"], 2), v=round(st["v_fwd"], 3),
+                             pitch=round(float(np.degrees(st["pitch"])), 2),
+                             pitch_rate=round(float(np.degrees(st["pitch_rate"])), 1), jump=car.course.jump_at(st["x"])))
+    if car.t % STRIDE == 0:
+        trace.append((car.t, st["x"], st["y"], st["yaw"], st["v_fwd"], st["pitch"], st["up_z"], st["kappa"],
+                      float(car.airborne), float(a[0]), float(a[1])))
+
+
+def collect_where(path, obs_dim, out, k=2, passes=5, procs=4):
+    """The race lap after k practice laps, recorded in where.py's format (who = "p48e7p"), for where.analyse."""
+    import pickle
+    from multiprocessing import get_context
+    from pathlib import Path
+
+    from sdc.phase47 import e2_prep, where
+    from sdc.phase47.train_residual import env_kw
+    courses = json.loads(e2_prep.OUT.read_text())["split"]["select"]
+    jobs = [(c, where.STARTS, k, env_kw(val=True), r, True) for r in range(passes) for c in courses]
+    with get_context("fork").Pool(procs, initializer=_init, initargs=(str(path), obs_dim)) as p:
+        runs = [e for es in p.map(_job, jobs, chunksize=1) for e in es]
+    Path(out).write_bytes(pickle.dumps(runs))
+    print(len(runs), "runs ->", out)
 
 
 def score(path, obs_dim, k=2, procs=4, passes=2, courses=None, starts=(0.0, -0.3, 0.3), split="select"):
@@ -251,9 +289,17 @@ def calibrate(runs=60, k=1):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["calibrate"])
+    ap.add_argument("cmd", choices=["calibrate", "where"])
     ap.add_argument("--runs", type=int, default=60)
+    ap.add_argument("--ckpt", default="runs/p48-e7p/ckpt/21102592.pt")
+    ap.add_argument("--out", default="runs/p48-where-p48e7p.pkl")
+    ap.add_argument("--k", type=int, default=2)
     a = ap.parse_args()
+    if a.cmd == "where":
+        from sdc.jumps import env as je
+        from sdc.phase47.train_residual import env_kw
+        od = je.JumpBatch(1, courses=[0], **env_kw(val=True)).obs_dim + N_EXTRA
+        return collect_where(a.ckpt, od, a.out, k=a.k)
     rows = calibrate(a.runs)
     g = np.array([r["grip"] for r in rows])
     m = np.array([np.median(r["reads"]) if r["reads"] else np.nan for r in rows])

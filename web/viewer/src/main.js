@@ -53,6 +53,11 @@ function prepRace(raw, c) {
   R.crashes_ = R.events.filter((e) => e.type === 'crash');
   R.jumps_ = R.events.filter((e) => e.type === 'jump' && !R.crashes_.some((c) => c.t >= e.t && c.t <= e.t + e.air));   // a crash mid-air is not a jump
   R.crashLaps = new Set(R.crashes_.map((e) => e.lap - 1));
+  for (const c of R.crashes_) {      // a crash within 4 s of a jump landing: the replay starts at the landing
+    const lands = R.jumps_.map((j) => j.t + j.air).filter((L) => L < c.t && c.t - L <= 4.0);
+    c.landT = lands.length ? Math.max(...lands) : null;
+  }
+  R.grip = raw.phys?.friction ?? 1.0;
   return R;
 }
 
@@ -123,6 +128,7 @@ async function loadLoop(idx) {
     S.rivalName && lp.races[S.rivalName] ? gz(`data/${lp.races[S.rivalName]}`) : null]);
   await new Promise((r) => setTimeout(r, 30));
   const c = makeTrack(T);
+  c.grip = lp.grip ?? 1.0;            // the track looks wetter and darker as grip falls
   view.setCircuit(c);
   S.c = c;
   S.R = prepRace(raw, c); S.R.L = c.length;
@@ -140,19 +146,28 @@ async function loadLoop(idx) {
   buildSheet();
   $('car-tag').textContent = S.man.cars[S.man.main].label;
   $('rival-box').hidden = !S.rival;
+  const band = gripBand(S.R.grip);
+  $('grip').textContent = gripText(S.R.grip);
+  $('grip-box').className = 'box panel grip-' + band;
   if (S.rival) $('rival-name').textContent = S.man.cars[S.rivalName].short;
   $('loading').hidden = true; $('hud').hidden = false; $('bar').hidden = false;
   resize();
 }
 
+// grip bands (training session): low up to 0.78, high above 1.02
+const gripBand = (g) => (g <= 0.78 ? 'low' : g > 1.02 ? 'high' : 'normal');
+const gripText = (g) => `${g.toFixed(2)}${gripBand(g) === 'normal' ? '' : ' ' + gripBand(g)}`;
+const loopName = (lp) => `Loop ${'ABCDEFG'[[...new Set(S.man.loops.map((l) => l.seed))].sort((a, b) => a - b).indexOf(lp.seed)]}${lp.tag === 'low' ? ' · low grip' : ''}`;
+
 function buildTimeline() {
   const R = S.R, T = R.race_time, tr = document.querySelector('#tl .track');
-  tr.querySelectorAll('.tick,.crash,.head,.lbl').forEach((e) => e.remove());
+  tr.querySelectorAll('.tick,.crash,.land,.head,.lbl').forEach((e) => e.remove());
   R.lapStarts.slice(1, -1).forEach((t, k) => {
     const d = document.createElement('div'); d.className = 'tick' + (k + 1 === R.bestLap ? ' best' : ''); d.style.left = `${(100 * t) / T}%`; tr.append(d);
     if ((k + 1) % 5 === 0) { const l = document.createElement('div'); l.className = 'lbl'; l.textContent = `L${k + 2}`; l.style.left = `${(100 * t) / T}%`; tr.append(l); }
   });
   for (const e of R.crashes_) { const d = document.createElement('div'); d.className = 'crash'; d.style.left = `${(100 * e.t) / T}%`; tr.append(d); }
+  for (const e of R.crashes_) if (e.landT != null) { const d = document.createElement('div'); d.className = 'land'; d.style.left = `${(100 * e.landT) / T}%`; tr.append(d); }
   const h = document.createElement('div'); h.className = 'head'; tr.append(h);
   $('scrub').max = T;
 }
@@ -170,7 +185,7 @@ function seg(el, items, cur, onPick) {
 function buildSheet() {
   const m = S.man, car = m.cars[m.main];
   $('sheet-sub').textContent = `${car.label}: ${car.what} ${m.laps} laps per loop; each crash costs ${m.crash_s} s.`;
-  seg($('loops'), m.loops.map((lp, i) => ({ v: i, html: `Loop ${'ABCDEFG'[i]}<small>${lp.length.toFixed(0)} m · ${lp.jumps} jumps</small>` })), S.loopIdx,
+  seg($('loops'), m.loops.map((lp, i) => ({ v: i, html: `${loopName(lp)}<small>${lp.length.toFixed(0)} m · grip ${gripText(lp.grip)}</small>` })), S.loopIdx,
     (i) => { $('sheet').hidden = true; loadLoop(i); });
   const rivals = m.rivals.filter((r) => r !== m.main);
   seg($('rival-seg'), [...rivals.map((r) => ({ v: r, html: m.cars[r].short })), { v: null, html: 'Off' }], S.rivalName,
@@ -244,7 +259,9 @@ function triggerReplays(t0, t1) {
     const at = e.t + 2.6;
     if (at > t0 && at <= t1 && !S.replayedCrashes.has(e.t)) {
       S.replayedCrashes.add(e.t);
-      S.replay = { t: e.t - 2.4, from: e.t - 2.4, to: e.t + 1.6, rate: 0.35, resume: at, label: 'Crash replay' };
+      S.replay = e.landT != null
+        ? { t: e.landT - 0.8, from: e.landT - 0.8, to: e.t + 1.6, rate: 0.4, resume: at, label: 'Landing → crash' }
+        : { t: e.t - 2.4, from: e.t - 2.4, to: e.t + 1.6, rate: 0.35, resume: at, label: 'Crash replay' };
       return;
     }
   }
@@ -327,7 +344,7 @@ const e_t = (e) => e.t;
 
 function endCard() {
   const R = S.R, m = S.man, lp = m.loops[S.loopIdx], car = m.cars[m.main];
-  $('card-eyebrow').textContent = `Loop ${'ABCDEFG'[S.loopIdx]} · ${lp.length.toFixed(0)} m · ${R.lap_times.length} laps`;
+  $('card-eyebrow').textContent = `${loopName(lp)} · ${lp.length.toFixed(0)} m · grip ${gripText(lp.grip)} · ${R.lap_times.length} laps`;
   const flying = R.lap_times.slice(1).filter((_, i) => !R.crashLaps.has(i + 1));
   const stats = [
     ['Race time', fmt(R.race_time), `${R.crashes} crash${R.crashes === 1 ? '' : 'es'} × ${R.crash_s} s included`, ''],

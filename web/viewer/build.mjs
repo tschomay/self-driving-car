@@ -24,24 +24,34 @@ const CARS = {
 
 const files = fs.readdirSync(DATA).filter((f) => f.endsWith('.json.gz'));
 const read = (f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DATA, f))));
-const loops = {};
+// races: <car>-<loop>.json.gz, or <car>-<loop>-<tag>.json.gz for another condition (e.g. low: a low-grip draw);
+// one entry per (loop, tag); the track file is per loop
+const loops = {}, tracks = {};
 for (const f of files) {
-  const m = f.match(/^(.+)-(\d+)\.json\.gz$/);
+  const m = f.match(/^(.+?)-(\d+)(?:-([a-z]+))?\.json\.gz$/);
   if (!m) continue;
-  const [, name, seed] = m;
-  loops[seed] ??= { seed: +seed, races: {} };
-  if (name === 'track') { const T = read(f); loops[seed].track = f; loops[seed].length = T.length; loops[seed].jumps = T.jumps.length; }
-  else loops[seed].races[name] = f;
+  const [, name, seed, tag = ''] = m;
+  if (name === 'track') { const T = read(f); tracks[seed] = { track: f, length: T.length, jumps: T.jumps.length }; continue; }
+  const key = `${seed}${tag ? '-' + tag : ''}`;
+  loops[key] ??= { seed: +seed, tag, races: {} };
+  loops[key].races[name] = f;
 }
-const list = Object.values(loops).filter((l) => l.track && Object.keys(l.races).length).sort((a, b) => a.seed - b.seed);
+for (const l of Object.values(loops)) {
+  Object.assign(l, tracks[l.seed] ?? {});
+  const r = read(Object.values(l.races)[0]);
+  l.grip = r.phys?.friction ?? 1.0;                  // the race's tyre-ground friction (1.0 = nominal)
+  l.dr = r.dr ?? null;
+}
+const list = Object.values(loops).filter((l) => l.track && Object.keys(l.races).length).sort((a, b) => (a.tag > b.tag) - (a.tag < b.tag) || a.seed - b.seed);
 const names = [...new Set(list.flatMap((l) => Object.keys(l.races)))];
 const main = arg('--main', names.find((n) => n !== 'teacher') ?? names[0]);
 const sample = read(list[0].races[main]);
+const lows = list.filter((l) => l.tag === 'low');
 const manifest = {
   main, rivals: names.filter((n) => n !== main && list.every((l) => l.races[n])).sort((a, b) => (b === 'teacher') - (a === 'teacher')), laps: sample.laps, crash_s: sample.crash_s,
   cars: Object.fromEntries(names.map((n) => [n, CARS[n] ?? { label: n, short: n, what: 'a recorded car.' }])),
   loops: list,
-  how: `<b>Recorded, not re-simulated.</b> Each race ran in the project's MuJoCo sim (sdc/race/record.py) with ${sample.geom && sample.geom.wheel_r > 0.06 ? 'the full-size 1/8 truggy (380 mm wheelbase, 143 mm tyres)' : 'the Phase 4.7 truggy'}, steering expo 0.4 for the sensor cars, and ${sample.dr === null ? 'nominal physics (normal grip, an average car)' : 'one physics draw from the ' + sample.dr + ' range'} kept for the whole race. Poses, suspension, steering and controls were saved 25 times a second, and this page plays them back. <b>Scoring:</b> total time for ${sample.laps} laps, plus ${sample.crash_s} s for each crash: rolled over, off the lane, stuck, or spun round (facing backwards for half a second). After a crash the car sits out the penalty, then a marshal puts it back on the centre line at the furthest point it reached (or ${9} m before the kicker if it crashed on a jump), and its memory restarts. <b>The ghost</b> replays the fastest lap so far. <b>The rival</b> is a separate recording on the same loop. The two cars never touch. The loops are validation loops ${list.map((l) => l.seed).join(', ')}. The track, terrain and car look come from the rc-racer game.`,
+  how: `<b>Recorded, not re-simulated.</b> Each race ran in the project's MuJoCo sim (sdc/race/record.py) with ${sample.geom && sample.geom.wheel_r > 0.06 ? 'the full-size 1/8 truggy (380 mm wheelbase, 143 mm tyres)' : 'the Phase 4.7 truggy'}, steering expo 0.4 for the sensor cars, and ${sample.dr === null ? 'nominal physics (normal grip, an average car)' : 'one physics draw from the ' + sample.dr + ' range'} kept for the whole race${lows.length ? ` (the low-grip races: one draw from the gate range with grip ${lows.map((l) => l.grip.toFixed(2)).join(' and ')}; grip bands: low up to 0.78, high above 1.02)` : ''}. Poses, suspension, steering and controls were saved 25 times a second, and this page plays them back. <b>Scoring:</b> total time for ${sample.laps} laps, plus ${sample.crash_s} s for each crash: rolled over, off the lane, stuck, or spun round (facing backwards for half a second). After a crash the car sits out the penalty, then a marshal puts it back on the centre line at the furthest point it reached (or ${9} m before the kicker if it crashed on a jump), and its memory restarts. <b>The ghost</b> replays the fastest lap so far. <b>The rival</b> is a separate recording on the same loop. The two cars never touch. The loops are validation loops ${[...new Set(list.map((l) => l.seed))].join(', ')}. <b>Landing into a crash:</b> when a crash follows a jump landing within 4 s, its slow-motion replay starts at the landing, and the timeline marks that landing. The track, terrain and car look come from the rc-racer game.`,
 };
 
 fs.mkdirSync('dist/data', { recursive: true });

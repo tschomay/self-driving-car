@@ -689,6 +689,23 @@ Restart, copy phase: at 1.7M steps (the copy driving every car) 24% of laps fini
 
 "It sounds like this proves the process could work, but it also sounds like we don't get a good driver out of it. I'm curious about the drills. The dog bone and four cone tracks are good test beds for putting skills together, but I think we need to start with training very basic and very specific skills with the goal being just to learn the controls. Start plain simple then build up.  Things like straight line acceleration, braking, constant circle, s curves, slide recovery, intentional slides, jumps , control in the air, corner entry, hitting the apex, bad position recovery, etc. Build a full repertoire of driving skills. Practice each one until it's perfect under varying conditions. Each skill gets its own goal that it trains against. Then some step to teach it how to put the skills together (perhaps our dog bone and four cone tracks with jumps added). That all together builds the lower layer. Maybe it's even three layers - low to figure out controls at all, mid to align controls to specific scenarios (like listed above), high to race our track? What do you think?"
 
+Owner, on what the layers are for: "Here's the thing, if we teach these basic controls separately, training the track should be quicker so we can iterate faster and start from a stable set of car controls. Is that right? Also, the goal here is to eliminate the teacher teaching it a bad line. Having all these skills built in means we have flexibility - either eliminate the teacher on the track or lower it's influence. Right?"
+
+On pass marks: ""Perfect" is probably an over statement. But there are too many tests for me to define criteria. You decide." And: "We're trying to teach the car to drive separately from the track. Once it knows how to drive, we can let it learn the best way to take the track. ... We're trying to fix the problem that the trainer favors the center line, which means the student reacts late to corners and never learned to race (how I can beat it driving myself). Solution: use the trainer to teach skills and how to drive. Then apply those skills with RL to figure out a track."
+
+**Notes: the idea, as it has run through this phase.**
+
+- **The problem (2026-11-28):** the teacher holds the centre line, so its copies turn late ("oh crap I'd better turn") and never learn a racing line. The owner, driving, beats it by entering wide, turning early and hitting the apex.
+- **The idea (2026-11-28):** the teacher teaches car control through skills and drills; RL learns how to apply them on the track. What is fixed is how to work the controls; what varies is how to use them in each situation.
+- **Owner's prediction (2026-11-28):** a better way to teach, but the first try won't work well; the handoff between skills and racing will need tweaking.
+- **Step 1 (`p49-lower`):** the drill layer follows speed and turn orders: no drill crashes, low grip included. On the track with the teacher's orders it races 589–598 s, no better than the teacher's plan allows. The owner predicted "it can learn to do both drills but it won't transfer that to the track."
+- **Step 2 (`p49-upper`, stopped):** the upper layer copied the teacher's orders before RL. That brings the centre line back in, which is what this is meant to remove. Stopped at the owner's message above. The pieces stay for reuse: the frozen lower under an order-giving top, and the per-worker loop split.
+- **Plan (2026-11-30):**
+  - **Skills:** a repertoire of skills, simple first, each with its own drill, goal and pass mark, under varying grip and physics, taught by a scripted teacher on that skill and polished by RL.
+  - **Combining:** dog bone and four cone, with jumps, to put the skills together.
+  - **The track:** RL with the teacher removed, or its weight small.
+  - **Possibly three layers:** controls, skills for situations, racing.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

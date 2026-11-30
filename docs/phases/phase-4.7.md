@@ -797,6 +797,12 @@ Drill exam unchanged at 3.0M and 6.1M: no crashes, error 0.14.
 
 Owner, on what they do in a power slide on corner exit: "Lift a little bit keep some throttle (maybe 50%) and mostly counter steer, both at the same time"
 
+The power trouble held the throttle full for 0.4 s, so the car could not lift until the slide was large. Changed: the slide starts already under way (rear wheels spun to 2-3x ground speed, a 1.8-2.8 rad/s yaw push into the turn), the throttle is held full for only 0.16 s, and a pass also needs 60% of the starting speed kept at recovery. New power exam (40 reps): FollowOrders 95% (low grip 86%), drill layer 15.2M 72% (21%), skills 6.1M 78% (36%).
+
+Stopped at 6.1M and restarted from there with the new power trouble: `runs/p49-skills2` (seed 2, 10 h).
+
+Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

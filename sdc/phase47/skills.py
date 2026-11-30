@@ -16,7 +16,10 @@ Each skill: a pad, orders (speed v*, path curvature k*, as the drill layer takes
             fishtail rear grip x0.5 for 1 s and a 1.5 rad/s yaw kick on the straight
             patch    all tyres x0.3-0.5 for 1.5 s on the circle
             push     front tyres x0.3 for 1 s on the circle (understeer)
-            power    throttle forced full for 0.4 s on the circle (power oversteer)
+            power    on the circle: rear wheels spun to 2-3x ground speed, a 1.8-2.8 rad/s yaw push into the turn,
+                     and the throttle held full for only 0.16 s, so the car itself chooses how much to lift (owner:
+                     "Lift a little bit keep some throttle (maybe 50%) and mostly counter steer, both at the same
+                     time"); pass also needs 60% of the speed at the start kept at recovery
             lift     throttle forced to -0.6 for 0.3 s on the circle (lift-off oversteer)
             roll     roll-rate kick of 3-5 rad/s on the circle (a wheel lifts)
             pass: back under control (slip < 6 deg, pointing within 15 deg of the track, within 1 m of the centre
@@ -137,7 +140,7 @@ class Trouble:
     def begin(self, c):
         r, k = self.rng, self.kind
         self.start = c.t
-        dur = dict(shove=1, yawkick=1, fishtail=50, patch=75, push=50, power=20, lift=15, roll=1)[k]
+        dur = dict(shove=1, yawkick=1, fishtail=50, patch=75, push=50, power=8, lift=15, roll=1)[k]
         self.end = c.t + dur
         side = r.choice([-1.0, 1.0])
         R = c.d.xmat[1].reshape(3, 3)
@@ -149,6 +152,13 @@ class Trouble:
             c.d.qvel[3] += side * r.uniform(3.0, 5.0)
         elif k == "fishtail":
             c.d.qvel[5] += side * 1.5
+        elif k == "power":   # a power slide already under way: rear axle spinning, the tail stepping out
+            turn = np.sign(c.d.qvel[5]) or side
+            c.d.qvel[5] += turn * r.uniform(1.8, 2.8)
+            v = max(float(R[:, 0] @ c.d.qvel[:3]), 1.0)
+            for w in ("rl", "rr"):
+                c.d.qvel[c.m.joint(f"{w}_spin").dofadr[0]] = r.uniform(2.0, 3.0) * v / c.wheel_r
+            self.v0 = v
         if k in ("fishtail", "patch", "push"):
             self.mu0 = c._mu0.copy()
             f = dict(fishtail=np.array([1, 1, 0.5, 0.5]), push=np.array([0.3, 0.3, 1, 1]),
@@ -219,7 +229,7 @@ def rep(skill, k, net_path):
     T = dict(speed=900, brake=900, circle=600, scurve=1000).get(skill, 750)
     ev, er, off, stop_x = [], [], [], None
     rec_t, ok_run, after_end, stopped = None, 0, None, 0
-    reason = None
+    reason, v_rec = None, None
     for t in range(T):
         vs, kk, s = giver(c)
         if net is not None:
@@ -257,6 +267,7 @@ def rep(skill, k, net_path):
                                     and abs(s["y"]) < 1.0) else 0
             if ok_run >= 15:
                 rec_t = (c.t - 15 - after_end) * 0.02
+                v_rec = s["v_fwd"]
         # laps of the pad go on: past the line the env reports "finished" every step, so crashes are checked here
         if abs(s["y"]) > 1.5 or s["up_z"] < 0.2:
             reason = "off the lane" if abs(s["y"]) > 1.5 else "rolled over"
@@ -289,6 +300,9 @@ def rep(skill, k, net_path):
         out["score"] = rec_t if rec_t is not None else float("nan")
         out["started"] = trouble.start is not None
         out["pass"] = trouble.start is not None and rec_t is not None and rec_t <= 1.0 and not crash
+        if skill == "power" and trouble.start is not None:   # recovered while still driving, not by stopping
+            out["kept"] = round(v_rec / trouble.v0, 3) if v_rec is not None else float("nan")
+            out["pass"] = out["pass"] and v_rec >= 0.6 * trouble.v0
     out.update({k2: round(float(v2), 3) for k2, v2 in info.items()})
     return out
 

@@ -670,6 +670,15 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 | 12.2M (RL) | 0 | 1.41 | 0.14 | 121/150 | 28.54 | 597.9 |
 | 15.2M (RL) | 0 | 1.41 | 0.14 | 126/150 | 28.55 | 593.4 |
 
+Stopped at 15.2M (owner: "Agreed, you can stop now"): both tests flat since 12M. The owner's prediction held: it learned both drills (no exam crashes, low grip included; yaw-rate tracking 0.38 → 0.14 rad/s) but on the track, on the teacher's orders, it races 589–598 s, no better than the controller it copied.
+
+### Two layers, step 2: the upper layer gives the orders (`runs/p49-upper`, `sdc/phase47/upper.py`, `SDC_REAL=truggy3`)
+
+- **Upper:** sensors only, its own GRU memory. On the ground it outputs the orders (turn k* within ±0.45/m, speed v* 0–12 m/s) to the frozen lower layer (15.2M). In the air, which the pad never had, it outputs steering and throttle itself.
+- **Reward:** as E7: progress, −200 for a crash, +50 for a finished lap.
+- **Learning:** copy the teacher's orders and air control for 3M steps (DAgger), then PPO with a privileged critic. 12 h, 3 workers × 64 cars, E2's 181 training loops.
+- **Score:** the 150 selection runs every 3M steps. Reference, the teacher's orders through the same wiring: 124/150, lap 28.65 s, race 597.3 s (teacher 579.5 s).
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

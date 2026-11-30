@@ -643,6 +643,7 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 | E7q end (21.1M) | 422/750 | 23.48 s | 530.8 s | 71% / 580.6 s | 35% / 519.0 s | 23% / 491.0 s |
 
 - **Result:** drawing low grip more often did not cut low-grip crashes. The best E7s checkpoint is the start car again (524.2 vs 524.7 s, within noise); 12 more hours made both runs worse on every grip, E7s slightly more than the control.
+- **Did it learn to brake after landing?** No. On low-grip landings into a tight corner, E7s 9M uses E7p's throttle (0.75–0.80 for the first second, braking from about 1.5 s, speed peak 8.2 m/s), the same as on high grip. Those landings crash 22% (E7p 27%, teacher 3%). Crashes per 100 low-grip laps after landing (1–3 s): teacher 9.0, E7p 34.3, E7s 32.2.
 - Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)

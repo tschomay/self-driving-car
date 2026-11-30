@@ -803,6 +803,12 @@ Stopped at 6.1M and restarted from there with the new power trouble: `runs/p49-s
 
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
+Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.
+
+Owner, on teleporting mid-drive: "Would #1 result in the car thinking normal plain driving could result in suddenly being wildly out of control? I'm not saying that these things come out of the blue, they often result from pushing too hard to being in a bad position (sometimes due to other cars that you need to navigate). Couple that with bumps and small random variance. I don't want to lead you astray here. You only need to include this if you think it's a good idea"
+
+Decision: no mid-drive teleport. The run-up to a slide (getting loose, pushing too hard) is information the car should learn to read, and a slide out of nowhere teaches it that history means nothing and that calm driving is risky. Swept states, if used, start an episode (empty memory, as every episode starts). Slides from pushing too hard come from the racing layer's own RL, on a track with bumps and grip noise.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

@@ -842,6 +842,18 @@ The 40-rep exam can't see a few points, so the three recoveries again with 120 r
 | fishtail | 90% / 9% / 80% | 92% / 7% / 86% |
 | yawkick | 84% / 12% / 64% | 87% / 8% / 68% |
 
+What the cars do in a power slide on low grip (14 reps each of the 40; t from the end of the forced full throttle; mean throttle, mean |slip|):
+
+| t | Follower throttle | slip | Net (skills3 3.0M) throttle | slip |
+|---|---|---|---|---|
+| 0.00 s | −0.11 | 15° | −0.65 | 16° |
+| +0.10 s | −0.32 | 16° | −0.22 | 20° |
+| +0.20 s | −0.25 | 12° | +0.04 | 23° |
+| +0.40 s | +0.06 | 8° | +0.18 | 24° |
+| +0.70 s | +0.26 | 5° | +0.26 | 27° |
+
+Passed: follower 12 of 14, net 6 of 14. The net snaps off the throttle hard, then is back on it by 0.2 s while the slide is still growing; the follower eases off to light braking for 0.3 s and returns to throttle as the slip falls. Neither keeps the owner's ~50% throttle.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

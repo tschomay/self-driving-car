@@ -661,6 +661,11 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 - **Scores:** a drill exam (20 fixed pads, gate range) and a track test (the 150 selection runs on truggy3, the teacher's orders, the teacher's air control in the air).
 - **FollowOrders itself:** exam 0 crashes, speed error 1.37 m/s, yaw-rate error 0.38 rad/s. Track test 114/150 finished, lap 27.88 s, race 591.2 s (teacher 579.5 s).
 
+| Steps | Drill crashes | Speed err (m/s) | Yaw-rate err (rad/s) | Track finished | Lap (s) | Race (s) |
+|---|---|---|---|---|---|---|
+| FollowOrders | 0 | 1.37 | 0.38 | 114/150 | 27.88 | 591.2 |
+| 3.0M (after copying) | 0 | 1.69 | 0.42 | 140/150 | 33.35 | 676.3 |
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

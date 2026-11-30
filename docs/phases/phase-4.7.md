@@ -801,6 +801,23 @@ The power trouble held the throttle full for 0.4 s, so the car could not lift un
 
 Stopped at 6.1M and restarted from there with the new power trouble: `runs/p49-skills2` (seed 2, 10 h).
 
+| Skill | 0 | 3.0M |
+|---|---|---|
+| speed | 88% | 80% |
+| brake | 98% | 98% |
+| circle | 100% | 100% |
+| scurve | 100% | 100% |
+| shove | 95% | 98% |
+| yawkick | 85% | 88% |
+| fishtail | 75% | 78% |
+| patch | 92% | 90% |
+| push | 100% | 98% |
+| power (new) | 80% | 85% |
+| lift | 100% | 100% |
+| roll | 98% | 100% |
+
+Drill exam unchanged: no crashes, error 0.14. With 40 reps, one rep is 2.5%; changes under about 10% are noise.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

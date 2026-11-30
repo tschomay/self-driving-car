@@ -774,6 +774,27 @@ The drill layer fails:
 
 FollowOrders fails S-curves (it lags the turn orders) and power oversteer. Not examined yet, no order for them: intentional slides, jumps, air control.
 
+### Skill training (`runs/p49-skills`, `SDC_REAL=truggy3`)
+
+The drill layer trained on the skills by PPO, starting from its 16.2M checkpoint, with no copy phase. Half of the episodes are on skill pads and half on drill pads, and half of all episodes get a mid-drive trouble. Throttle-override steps are left out of the policy loss. 10 h. Exam pass rates (40 reps):
+
+| Skill | 0 | 3.0M |
+|---|---|---|
+| speed | 75% | 85% |
+| brake | 10% | 80% |
+| circle | 100% | 100% |
+| scurve | 100% | 100% |
+| shove | 98% | 95% |
+| yawkick | 85% | 85% |
+| fishtail | 78% | 72% |
+| patch | 85% | 90% |
+| push | 100% | 100% |
+| power | 42% | 48% |
+| lift | 100% | 100% |
+| roll | 100% | 100% |
+
+Drill exam unchanged at 3.0M: no crashes, error 0.14.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

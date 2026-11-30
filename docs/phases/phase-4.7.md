@@ -726,6 +726,27 @@ On pass marks: ""Perfect" is probably an over statement. But there are too many 
 
 Speed, braking, circle and S-curves are mostly the drill layer already (p49-lower): they get their own exams first. New work starts with the slide and air orders.
 
+Owner: "Let's try learning them racing but keep a note that we can move them to skills if they are weak. Also, there might be more skill to flesh out your lists. Things like slide recovery. Not just starting in a bad position, but include dynamics and ask for a recovery"
+
+- **Situation skills** (corner entry, apex, bad-position recovery): learned by the racing layer on the drills and the track, not as their own layer. **Note:** move them into skills if the racer is weak at them.
+- **Recovery skills, with the trouble made mid-drive** (not just a bad start):
+  - Grip and slides:
+    - power oversteer: too much throttle in a turn;
+    - lift-off oversteer: lifting mid-corner;
+    - understeer push: the front washes out, so lift and unwind;
+    - a low-grip patch mid-corner;
+    - a fishtail that builds (tank-slapper).
+  - Knocks and bumps:
+    - a sideways shove at speed, as from a car or a rut;
+    - a bump that unsettles it mid-corner;
+    - a wheel lifting (near roll-over).
+  - Landings:
+    - landing crooked, or with yaw rate;
+    - landing nose-high or nose-low;
+    - landing on low grip.
+
+  In each drill the car is driving to orders when the trouble is applied: a shove or yaw kick on the chassis, a grip drop for a stretch, a bump. It is scored on getting back to its orders, how long that takes, and staying in the lane.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

@@ -666,6 +666,7 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 | FollowOrders | 0 | 1.37 | 0.38 | 114/150 | 27.88 | 591.2 |
 | 3.0M (after copying) | 0 | 1.69 | 0.42 | 140/150 | 33.35 | 676.3 |
 | 6.1M (RL) | 0 | 1.44 | 0.18 | 132/150 | 28.94 | 595.6 |
+| 9.1M (RL) | 0 | 1.41 | 0.16 | 119/150 | 28.02 | 589.3 |
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 

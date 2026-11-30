@@ -681,6 +681,8 @@ Stopped at 15.2M (owner: "Agreed, you can stop now"): both tests flat since 12M.
 
 Owner, on what to look for first as a sign of a racing line: "Earlier turn in seems more direct and reliable". Measure: the shift that best lines steering up with the track's curvature at the car (teacher 0.1 s early, E7 0.1 s late), for the upper layer against the teacher's-orders reference.
 
+First try (`runs/p49-upper-a`) failed in the copy: with the copy driving more of the cars, finished laps fell from 75% (340k steps) to 0% (1.7M) and the copy error rose (0.016 → 0.23); it had settled on a steady left turn (mean turn-order error +0.47 of full scale, even with the teacher driving). Likely cause: the actor's and the new critic's gradients were clipped together, and the critic's (a crash is −200) took nearly all of the norm. Restarted with them clipped apart. Each worker now keeps its own third of the training loops: a worn track takes 0.45 s to build and only 64 are cached, so cycling all 181 rebuilt one on every reset (145 → 366 steps/s).
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

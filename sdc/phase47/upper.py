@@ -159,7 +159,9 @@ class Vec:
         self.pipes, self.procs = [], []
         for w in range(workers):
             a, b = ctx.Pipe()
-            p = ctx.Process(target=_worker, args=(b, seed * 100 + w, cars, courses, cfg), daemon=True)
+            # each worker keeps its own share of the loops: a worn track takes 0.45 s to build and surface.py
+            # caches 64, so a worker cycling all 181 would rebuild one on every reset
+            p = ctx.Process(target=_worker, args=(b, seed * 100 + w, cars, courses[w::workers], cfg), daemon=True)
             p.start()
             self.pipes.append(a)
             self.procs.append(p)
@@ -348,7 +350,10 @@ def train(out, seed=0, hours=12.0, **over):
                         loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1), LP[tt, i2], a, cfg["clip"])   # owner
                 opt.zero_grad()
                 loss.backward()
-                nn.utils.clip_grad_norm_(a_params + list(critic.parameters()), cfg["max_grad_norm"])
+                # clipped apart: the new critic's errors (a crash is -200) would otherwise take the whole norm and
+                # leave the actor almost nothing (runs/p49-upper-a: the copy drifted to a constant left turn)
+                nn.utils.clip_grad_norm_(a_params, cfg["max_grad_norm"])
+                nn.utils.clip_grad_norm_(critic.parameters(), cfg["max_grad_norm"])
                 opt.step()
         with torch.no_grad():
             net.log_std.clamp_(max=float(np.log(cfg["std"])))

@@ -55,7 +55,15 @@ from sdc.phase47.train_residual import REAL, env_kw
 
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
-           eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0)
+           eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
+           skills=0, trouble_p=0.5, init="", track=1)
+# skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
+# half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
+# a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
+# Steps where the trouble overrides the throttle are not the policy's and are left out of the policy loss. init: a
+# resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
+# drops the track test).
+SKILL_ORDERS = ("speed", "brake", "circle", "scurve")
 K_Y, K_PSI, LOOK, K_MAX = 1.33, 2.0, 0.15, 0.45    # the order giver's lane pull (the teacher's, in curvature units)
 N_ORD = 2
 PRIV_DIM = 16
@@ -153,9 +161,16 @@ def _t(x):
 
 def _worker(conn, seed, n, cfg):
     torch.set_num_threads(1)
-    dp.install()
+    from sdc.phase47 import skills as sk
+    sk.install()
     rng = np.random.default_rng(seed)
     courses = list(rng.permutation(dp.TRAIN_DRILLS))
+    if cfg["skills"]:    # skill pads (train reps 100-999; the exam uses 0-39) interleaved with drill pads
+        pads = [sk.seed_of(k, r) for k in sk.PADS for r in range(100, 1000)]
+        pads = list(rng.permutation(pads))[:len(courses)]
+        courses = [x for pair in zip(courses, pads) for x in pair]
+    trouble = [None] * n
+    own = np.ones(n, bool)
     b = je.JumpBatch(n, seed=seed, courses=courses, **dict(drill_env(False), max_steps=int(cfg["drill_s"] / cr.DT)))
     ords = [Orders() for _ in range(n)]
     cur = [None] * n          # (v*, k*, state) for each car's next action
@@ -164,6 +179,16 @@ def _worker(conn, seed, n, cfg):
     def reset(i, c):
         base[i] = c.reset(x0=float(rng.uniform(-0.3, 0.3)))
         ords[i].reset(c, rng)
+        trouble[i] = None
+        if cfg["skills"]:
+            if c.course.seed >= sk.SKILL0:
+                kind = sk.PADS[(c.course.seed - sk.SKILL0) // 1000]
+                skill = dict(oval=rng.choice(["speed", "brake"]), circle="circle", weave="scurve")[kind]
+                ords[i].v = sk._orders_for(skill, c.course, rng)[0]
+            if rng.random() < cfg["trouble_p"]:
+                trouble[i] = sk.Trouble(str(rng.choice(list(sk.TROUBLE_ON))), rng)
+                if sk.TROUBLE_ON[trouble[i].kind] == "circle":   # on any pad: when turning, not only on a circle
+                    trouble[i].due = functools.partial(_due_turning, trouble[i])
         cur[i] = ords[i](c)
 
     def ob(i):
@@ -189,9 +214,21 @@ def _worker(conn, seed, n, cfg):
         term, trunc = np.zeros(n, bool), np.zeros(n, bool)
         tpriv = np.zeros((n, PRIV_DIM), np.float32)
         eps = []
+        own[:] = True
         for i, c in enumerate(b.cars):
             vs, k = cur[i][0], cur[i][1]
-            _, te, tr, reason = c.step(act[i], 0.0, b.max_steps, 0.0, 0.0)
+            a = act[i]
+            tb = trouble[i]
+            if tb is not None:
+                if tb.due(c, cur[i][2]):
+                    tb.begin(c)
+                if tb.during(c):
+                    a2 = tb.override(np.array(a, np.float32).copy())
+                    own[i] = bool(np.array_equal(a2, a))
+                    a = a2
+                elif tb.start is not None:
+                    tb.finish(c)
+            _, te, tr, reason = c.step(a, 0.0, b.max_steps, 0.0, 0.0)
             base[i] = c.obs()
             r, ev, er = step_reward(c, vs, k, cfg)
             ep = c.__dict__.setdefault("_err", [0.0, 0.0, 0])
@@ -199,6 +236,8 @@ def _worker(conn, seed, n, cfg):
             ep[1] += er * er
             ep[2] += 1
             if te and reason == "finished":        # a lap of the pad: the drill goes on (bootstrapped from here)
+                te, tr = False, True
+            if te and reason == "stuck" and vs < 0.5:   # stopped as ordered (brake): not a crash
                 te, tr = False, True
             if te and reason in CRASHES:
                 r -= cfg["crash_pen"]
@@ -209,11 +248,19 @@ def _worker(conn, seed, n, cfg):
                 eps.append(dict(crash=bool(te), l=int(c.t), friction=float(c.phys.friction),
                                 ev=float(np.sqrt(ep[0] / ep[2])), er=float(np.sqrt(ep[1] / ep[2]))))
                 c._err = [0.0, 0.0, 0]
+                if trouble[i] is not None:
+                    trouble[i].finish(c)
                 reset(i, c)
         obs = np.stack([ob(i) for i in range(n)])
         priv = np.stack([pv(i, c) for i, c in enumerate(b.cars)])
         exp = np.stack([expert(i, c) for i, c in enumerate(b.cars)])
-        conn.send((obs, priv, rew, term, trunc, tpriv, eps, exp))
+        conn.send((obs, priv, rew, term, trunc, tpriv, eps, exp, own.copy()))
+
+
+def _due_turning(tb, c, s):
+    if tb.start is not None or c.t * 0.02 < tb.t0 or s["v_fwd"] < 3.0:
+        return False
+    return abs(c.course.curvature(s["x"])) > 0.1
 
 
 class Vec:
@@ -240,7 +287,8 @@ class Vec:
             p.send(("step", act[w * k:(w + 1) * k]))
         r = [p.recv() for p in self.pipes]
         cat = [np.concatenate([x[i] for x in r]) for i in range(6)]
-        return (*cat, [e for x in r for e in x[6]], np.concatenate([x[7] for x in r]))
+        return (*cat, [e for x in r for e in x[6]], np.concatenate([x[7] for x in r]),
+                np.concatenate([x[8] for x in r]))
 
     def close(self):
         for p in self.pipes:
@@ -374,6 +422,13 @@ def train(out, seed=0, hours=12.0, **over):
                             dict(params=critic.parameters(), lr=cfg["critic_lr"])], eps=1e-5)
     log = dict(cfg=cfg, seed=seed, obs_dim=obs_dim, evals=[], updates=[])
     steps, next_eval = 0, cfg["bc_steps"]
+    if cfg["init"] and not (out / "resume.pt").exists():   # continue a trained drill layer: no copy phase
+        r0 = torch.load(cfg["init"], weights_only=False)
+        net.load_state_dict(r0["net"])
+        critic.load_state_dict(r0["critic"])
+        log["init"] = dict(path=cfg["init"], steps=r0["steps"])
+        cfg["bc_steps"], next_eval = 0, 0
+        cfg["critic_warmup"] = min(cfg["critic_warmup"], 250_000)
     if (out / "resume.pt").exists():
         r = torch.load(out / "resume.pt", weights_only=False)
         net.load_state_dict(r["net"])
@@ -382,9 +437,18 @@ def train(out, seed=0, hours=12.0, **over):
         log, steps, next_eval = r["log"], r["steps"], r["next_eval"]
         t0 -= r["wall"]
         print("resumed", steps, flush=True)
-    if not log["evals"]:   # the reference: FollowOrders itself on the exam and the track
+    if not log["evals"] and not cfg["init"]:   # the reference: FollowOrders itself on the exam and the track
         log["follow"] = dict(drill=drill_exam(None, obs_dim, cfg["workers"]), track=track_test(None, obs_dim, cfg["workers"]))
         print("follow", log["follow"], flush=True)
+
+    def evals(p, at, wall):
+        e = dict(steps=at, wall_s=wall, drill=drill_exam(p, obs_dim, cfg["workers"]))
+        if cfg["skills"]:
+            from sdc.phase47 import skills as sk
+            e["skills"] = {k: v["pass_"] for k, v in sk.exam(str(p), 40, cfg["workers"])[0].items()}
+        if cfg["track"]:
+            e["track"] = track_test(p, obs_dim, cfg["workers"])
+        return e
 
     def save():
         torch.save(dict(net=net.state_dict(), critic=critic.state_dict(), opt=opt.state_dict(), log=log, steps=steps,
@@ -404,16 +468,14 @@ def train(out, seed=0, hours=12.0, **over):
         if not bc and steps >= next_eval:
             p = out / "ckpt" / f"{steps}.pt"
             torch.save(net.state_dict(), p)
-            log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0),
-                                     drill=drill_exam(p, obs_dim, cfg["workers"]),
-                                     track=track_test(p, obs_dim, cfg["workers"])))
+            log["evals"].append(evals(p, steps, round(time.perf_counter() - t0)))
             print("eval", log["evals"][-1], flush=True)
             next_eval = steps + cfg["eval_every"]
             save()
         if not bc and opt.param_groups[0]["lr"] != cfg["lr"]:
             opt.param_groups[0]["lr"] = cfg["lr"]
-        beta = min(1.0, steps / (0.5 * cfg["bc_steps"]))       # share of cars the student drives, rising over BC
-        buf = {k: [] for k in ("obs", "act", "logp", "rew", "done", "val", "h", "start", "priv", "exp")}
+        beta = min(1.0, steps / max(0.5 * cfg["bc_steps"], 1.0))       # share of cars the student drives, rising over BC
+        buf = {k: [] for k in ("obs", "act", "logp", "rew", "done", "val", "h", "start", "priv", "exp", "own")}
         with torch.no_grad():
             for _ in range(T):
                 x, xp = _t(obs), _t(priv)
@@ -429,7 +491,8 @@ def train(out, seed=0, hours=12.0, **over):
                     a_env = np.tanh(act.numpy())
                 v = critic(xp).squeeze(-1)
                 buf["exp"].append(torch.as_tensor(exp))
-                obs, priv, rew, term, trunc, tpriv, eps, exp = vec.step(a_env)
+                obs, priv, rew, term, trunc, tpriv, eps, exp, own = vec.step(a_env)
+                buf["own"].append(torch.as_tensor(own))
                 rew = rew.copy()
                 if trunc.any():
                     rew[trunc] += cfg["gamma"] * critic(_t(tpriv[trunc])).squeeze(-1).numpy()
@@ -444,7 +507,7 @@ def train(out, seed=0, hours=12.0, **over):
         rew, done, vals = (torch.stack(buf[k]) for k in ("rew", "done", "val"))
         adv = owner.compute_advantages(rew, vals, done, last, cfg["gamma"], cfg["lam"])     # owner
         ret = adv + vals
-        O, A, LP, ST, P, EX = (torch.stack(buf[k]) for k in ("obs", "act", "logp", "start", "priv", "exp"))
+        O, A, LP, ST, P, EX, OWN = (torch.stack(buf[k]) for k in ("obs", "act", "logp", "start", "priv", "exp", "own"))
         Hs = torch.stack(buf["h"])
         warm = not bc and steps <= cfg["bc_steps"] + cfg["critic_warmup"]
         seqs = [(c, i) for c in range(T // L) for i in range(B)]
@@ -476,7 +539,9 @@ def train(out, seed=0, hours=12.0, **over):
                     else:
                         a = adv[tt, i2]
                         a = (a - a.mean()) / (a.std() + 1e-8)
-                        loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1), LP[tt, i2], a, cfg["clip"])   # owner
+                        m = OWN[tt, i2]              # steps the trouble drove are not the policy's
+                        loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1)[m], LP[tt, i2][m], a[m],
+                                                        cfg["clip"])   # owner
                 opt.zero_grad()
                 loss.backward()
                 nn.utils.clip_grad_norm_(a_params + list(critic.parameters()), cfg["max_grad_norm"])
@@ -496,8 +561,7 @@ def train(out, seed=0, hours=12.0, **over):
             save()
     p = out / "ckpt" / f"{steps}.pt"
     torch.save(net.state_dict(), p)
-    log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0),
-                             drill=drill_exam(p, obs_dim, cfg["workers"]), track=track_test(p, obs_dim, cfg["workers"])))
+    log["evals"].append(evals(p, steps, round(time.perf_counter() - t0)))
     print("eval", log["evals"][-1], flush=True)
     save()
     vec.close()

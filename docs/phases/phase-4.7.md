@@ -854,6 +854,8 @@ What the cars do in a power slide on low grip (14 reps each of the 40; t from th
 
 Passed: follower 12 of 14, net 6 of 14. The net snaps off the throttle hard, then is back on it by 0.2 s while the slide is still growing; the follower eases off to light braking for 0.3 s and returns to throttle as the slip falls. Neither keeps the owner's ~50% throttle.
 
+skills3 at 6.1M (40 reps): power 90%, fishtail 80%, yawkick 88%, speed 98%, brake 90%, the rest 92-100%; drill exam no crashes; copy error 0.028. With 120 reps: power 80% / 16% crash / 47% low grip, fishtail 92% / 6% / 86%, yawkick 87% / 7% / 68%. Power slide on low grip: 10 of 14 passed; the throttle trace is unchanged (−0.66, −0.24, +0.04, +0.20, +0.25) but slip peaks at 22° at 0.2-0.4 s and falls to 20° by 0.7 s (it grew to 27° at 3.0M): the gain so far is in the steering, not the throttle.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

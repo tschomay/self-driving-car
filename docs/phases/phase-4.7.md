@@ -632,6 +632,17 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 - **Owner's pick:** "Go with 1" (train with low grip drawn more often, over a drill or a braking reward). **Prediction (owner):** "I think it learns to brake after landing"
 - **E7s** (`runs/p48-e7s`, `e7.py --set slick=1 --set start=runs/p48-e7p/ckpt/18087936.pt`): E7p's 18M car continued on `real.RANGES["slick"]`: the train range, but half the runs draw grip from 0.55–0.8 (56% of runs at ≤ 0.78, against 33% in the test). Starts from the 18M actor with E7p's final coach and grip probe. 12 h, 2 workers.
 - **E7q** (`runs/p48-e7q`): the control. The same start and length on the usual train range, so extra training alone can be told apart from more slick runs.
+- 2-pass race estimates (E7s / E7q): start 531 / 529, 3M 531 / 534, 6M 531 / 534, 9M **519** / 534, 12M 526 / 527, 15M 529 / 527, 18M 527 / 538, end (20.9M / 21.1M) 525 / 532. E7s stayed at 87–99 finished from 6M on; E7q swung 75–90.
+- 5-pass scores (2 practice laps), crash rate and race time by grip:
+
+| Car | Finished | Lap | Race | Low grip | Mid | High |
+|---|---|---|---|---|---|---|
+| E7p 18M (start) | 461/750 | 23.54 s | 524.7 s | 66% / 569.0 s | 29% / 512.5 s | 18% / 491.0 s |
+| E7s 9M | 466/750 | 23.56 s | 524.2 s | 67% / 572.5 s | 27% / 511.3 s | 18% / 488.8 s |
+| E7s end (20.9M) | 417/750 | 23.56 s | 533.4 s | 74% / 586.8 s | 32% / 516.2 s | 27% / 502.2 s |
+| E7q end (21.1M) | 422/750 | 23.48 s | 530.8 s | 71% / 580.6 s | 35% / 519.0 s | 23% / 491.0 s |
+
+- **Result:** drawing low grip more often did not cut low-grip crashes. The best E7s checkpoint is the start car again (524.2 vs 524.7 s, within noise); 12 more hours made both runs worse on every grip, E7s slightly more than the control.
 - Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)

@@ -56,11 +56,13 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
 # Steps where the trouble overrides the throttle are not the policy's and are left out of the policy loss. init: a
+# coach: weight of a copy loss toward FollowOrders on recovery steps only (from a trouble's start to 1.5 s after it
+# ends), alongside PPO: the scripted follower recovers from low-grip slides the net crashes in (p49-skills2 at 6.1M).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
 SKILL_ORDERS = ("speed", "brake", "circle", "scurve")
@@ -170,7 +172,7 @@ def _worker(conn, seed, n, cfg):
         pads = list(rng.permutation(pads))[:len(courses)]
         courses = [x for pair in zip(courses, pads) for x in pair]
     trouble = [None] * n
-    own = np.ones(n, bool)
+    own = np.ones(n, np.int8)     # 0: the trouble drove; 1: the policy's step; 2: the policy's, recovering
     b = je.JumpBatch(n, seed=seed, courses=courses, **dict(drill_env(False), max_steps=int(cfg["drill_s"] / cr.DT)))
     ords = [Orders() for _ in range(n)]
     cur = [None] * n          # (v*, k*, state) for each car's next action
@@ -214,7 +216,7 @@ def _worker(conn, seed, n, cfg):
         term, trunc = np.zeros(n, bool), np.zeros(n, bool)
         tpriv = np.zeros((n, PRIV_DIM), np.float32)
         eps = []
-        own[:] = True
+        own[:] = 1
         for i, c in enumerate(b.cars):
             vs, k = cur[i][0], cur[i][1]
             a = act[i]
@@ -224,10 +226,12 @@ def _worker(conn, seed, n, cfg):
                     tb.begin(c)
                 if tb.during(c):
                     a2 = tb.override(np.array(a, np.float32).copy())
-                    own[i] = bool(np.array_equal(a2, a))
+                    own[i] = 2 if np.array_equal(a2, a) else 0
                     a = a2
                 elif tb.start is not None:
                     tb.finish(c)
+                    if c.t - tb.end < 75:
+                        own[i] = 2
             _, te, tr, reason = c.step(a, 0.0, b.max_steps, 0.0, 0.0)
             base[i] = c.obs()
             r, ev, er = step_reward(c, vs, k, cfg)
@@ -539,9 +543,16 @@ def train(out, seed=0, hours=12.0, **over):
                     else:
                         a = adv[tt, i2]
                         a = (a - a.mean()) / (a.std() + 1e-8)
-                        m = OWN[tt, i2]              # steps the trouble drove are not the policy's
+                        m = OWN[tt, i2] > 0          # steps the trouble drove are not the policy's
                         loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1)[m], LP[tt, i2][m], a[m],
                                                         cfg["clip"])   # owner
+                        rec = OWN[tt, i2] == 2
+                        if cfg["coach"] > 0 and bool(rec.any()):   # the follower coaches recoveries only
+                            mu = torch.tanh(torch.stack(mus, 1).reshape(-1, mus[0].shape[-1]))
+                            e = mu - EX[tt, i2]
+                            bce = e[rec].pow(2).mean()
+                            bc_err.append(float(bce))
+                            loss = loss + cfg["coach"] * bce
                 opt.zero_grad()
                 loss.backward()
                 nn.utils.clip_grad_norm_(a_params + list(critic.parameters()), cfg["max_grad_norm"])

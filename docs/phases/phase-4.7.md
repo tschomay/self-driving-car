@@ -818,6 +818,20 @@ Stopped at 6.1M and restarted from there with the new power trouble: `runs/p49-s
 
 Drill exam unchanged: no crashes, error 0.14. With 40 reps, one rep is 2.5%; changes under about 10% are noise.
 
+6.1M: speed 90%, brake 98%, shove 92%, yawkick 82%, fishtail 80%, power 80%, the rest 92-100%. Recoveries flat since the restart.
+
+Failures at 6.1M (40 reps each), net against the scripted follower (FollowOrders) on the same reps:
+
+| Skill | Net fails | on low grip | crashes | Follower fails | crashes |
+|---|---|---|---|---|---|
+| power | 8 | 8 | 5 | 2 | 0 |
+| fishtail | 8 | 5 | 7 | 3 | 1 |
+| yawkick | 7 | 4 | 6 | 2 | 2 |
+
+The net loses these mostly by leaving the lane, mostly on low grip, where the follower holds on. Low-grip recoveries are rare in training (half of reps get a trouble, one of eight kinds, about a third on low grip), so PPO sees few of them.
+
+Change (`coach`): on recovery steps only (from a trouble's start to 1.5 s after it ends), a copy loss toward the follower's action, weight 1.0, alongside PPO. The trainer teaches the skill; the track is not involved. Restarted from skills2 at 6.1M: `runs/p49-skills3` (seed 3, 10 h). Copy error on recovery steps 0.069, then 0.051.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

@@ -706,6 +706,26 @@ On pass marks: ""Perfect" is probably an over statement. But there are too many 
   - **The track:** RL with the teacher removed, or its weight small.
   - **Possibly three layers:** controls, skills for situations, racing.
 
+**Draft skill plan (2026-11-30, for the owner's review).** Each skill: a drill, a scripted teacher for that skill only (it may see the true state), a goal it is scored on, a pass mark (share of 40 exam reps inside the target, grip and physics across the gate range).
+
+| Layer | Skill | Order / goal | Pass mark |
+|---|---|---|---|
+| Controls | straight-line speed | reach and hold v* | within 0.3 m/s, 95% |
+| Controls | braking to a mark | stop or slow to v* by a cone | within 0.5 m of the cone, 95% |
+| Controls | constant circle | radius R at v* | within 0.3 m, 95% |
+| Controls | S-curves | follow changing turn orders | yaw-rate error under 0.2 rad/s, no crashes |
+| Controls | intentional slide | hold slip angle β* (new order) | within 5°, 90% |
+| Controls | slide recovery | start sliding, straighten out | straight within 1 s, in lane, 95% |
+| Controls | jumps | take off at v*, land straight | landed within 15° yaw, 95% |
+| Controls | air control | pitch at landing θ* (new order) | within 10°, 90% |
+| Situations | corner entry | start wide, turn in early | exit speed vs the teacher's, in lane |
+| Situations | hitting the apex | inside edge at the apex | within 0.4 m of the apex, 90% |
+| Situations | bad-position recovery | start off line or crooked | back in lane, no crash, 95% |
+| Combine | dog bone, four cone, + jumps | lap time | no crashes, 95% |
+| Race | the track | race time, RL only | beat the teacher's 579.5 s |
+
+Speed, braking, circle and S-curves are mostly the drill layer already (p49-lower): they get their own exams first. New work starts with the slide and air orders.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

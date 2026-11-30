@@ -679,6 +679,8 @@ Stopped at 15.2M (owner: "Agreed, you can stop now"): both tests flat since 12M.
 - **Learning:** copy the teacher's orders and air control for 3M steps (DAgger), then PPO with a privileged critic. 12 h, 3 workers × 64 cars, E2's 181 training loops.
 - **Score:** the 150 selection runs every 3M steps. Reference, the teacher's orders through the same wiring: 124/150, lap 28.65 s, race 597.3 s (teacher 579.5 s).
 
+Owner, on what to look for first as a sign of a racing line: "Earlier turn in seems more direct and reliable". Measure: the shift that best lines steering up with the track's curvature at the car (teacher 0.1 s early, E7 0.1 s late), for the upper layer against the teacher's-orders reference.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

@@ -683,6 +683,12 @@ Owner, on what to look for first as a sign of a racing line: "Earlier turn in se
 
 First try (`runs/p49-upper-a`) failed in the copy: with the copy driving more of the cars, finished laps fell from 75% (340k steps) to 0% (1.7M) and the copy error rose (0.016 → 0.23); it had settled on a steady left turn (mean turn-order error +0.47 of full scale, even with the teacher driving). Likely cause: the actor's and the new critic's gradients were clipped together, and the critic's (a crash is −200) took nearly all of the norm. Restarted with them clipped apart. Each worker now keeps its own third of the training loops: a worn track takes 0.45 s to build and only 64 are cached, so cycling all 181 rebuilt one on every reset (145 → 366 steps/s).
 
+Restart, copy phase: at 1.7M steps (the copy driving every car) 24% of laps finished, copy error 0.078 and flattening; no collapse. With the teacher driving, the copy's orders are close (turn error 0.14 of full scale); with the copy driving, 0.51: it drifts and can't recover.
+
+### Owner: a skill curriculum, maybe three layers (2026-11-30)
+
+"It sounds like this proves the process could work, but it also sounds like we don't get a good driver out of it. I'm curious about the drills. The dog bone and four cone tracks are good test beds for putting skills together, but I think we need to start with training very basic and very specific skills with the goal being just to learn the controls. Start plain simple then build up.  Things like straight line acceleration, braking, constant circle, s curves, slide recovery, intentional slides, jumps , control in the air, corner entry, hitting the apex, bad position recovery, etc. Build a full repertoire of driving skills. Practice each one until it's perfect under varying conditions. Each skill gets its own goal that it trains against. Then some step to teach it how to put the skills together (perhaps our dog bone and four cone tracks with jumps added). That all together builds the lower layer. Maybe it's even three layers - low to figure out controls at all, mid to align controls to specific scenarios (like listed above), high to race our track? What do you think?"
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

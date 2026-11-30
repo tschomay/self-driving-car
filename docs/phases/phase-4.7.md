@@ -668,6 +668,7 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 | 6.1M (RL) | 0 | 1.44 | 0.18 | 132/150 | 28.94 | 595.6 |
 | 9.1M (RL) | 0 | 1.41 | 0.16 | 119/150 | 28.02 | 589.3 |
 | 12.2M (RL) | 0 | 1.41 | 0.14 | 121/150 | 28.54 | 597.9 |
+| 15.2M (RL) | 0 | 1.41 | 0.14 | 126/150 | 28.55 | 593.4 |
 
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 

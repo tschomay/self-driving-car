@@ -832,6 +832,16 @@ The net loses these mostly by leaving the lane, mostly on low grip, where the fo
 
 Change (`coach`): on recovery steps only (from a trouble's start to 1.5 s after it ends), a copy loss toward the follower's action, weight 1.0, alongside PPO. The trainer teaches the skill; the track is not involved. Restarted from skills2 at 6.1M: `runs/p49-skills3` (seed 3, 10 h). Copy error on recovery steps 0.069, then 0.051.
 
+skills3 at 3.0M (40 reps): speed 95%, brake 92%, yawkick 88%, fishtail 82%, power 80%, the rest 90-100%; drill exam no crashes. Training crash rate 1.7% → 0.7%, copy error 0.036.
+
+The 40-rep exam can't see a few points, so the three recoveries again with 120 reps (pass / crash / low-grip pass; reps 100-119 share pad shapes with training):
+
+| Skill | skills2 6.1M (before coach) | skills3 3.0M |
+|---|---|---|
+| power | 76% / 11% / 38% | 76% / 17% / 38% |
+| fishtail | 90% / 9% / 80% | 92% / 7% / 86% |
+| yawkick | 84% / 12% / 64% | 87% / 8% / 68% |
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

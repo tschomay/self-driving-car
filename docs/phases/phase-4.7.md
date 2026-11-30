@@ -795,6 +795,8 @@ The drill layer trained on the skills by PPO, starting from its 16.2M checkpoint
 
 Drill exam unchanged at 3.0M: no crashes, error 0.14.
 
+Owner, on what they do in a power slide on corner exit: "Lift a little bit keep some throttle (maybe 50%) and mostly counter steer, both at the same time"
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

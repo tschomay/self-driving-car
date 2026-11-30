@@ -778,22 +778,22 @@ FollowOrders fails S-curves (it lags the turn orders) and power oversteer. Not e
 
 The drill layer trained on the skills by PPO, starting from its 16.2M checkpoint, with no copy phase. Half of the episodes are on skill pads and half on drill pads, and half of all episodes get a mid-drive trouble. Throttle-override steps are left out of the policy loss. 10 h. Exam pass rates (40 reps):
 
-| Skill | 0 | 3.0M |
-|---|---|---|
-| speed | 75% | 85% |
-| brake | 10% | 80% |
-| circle | 100% | 100% |
-| scurve | 100% | 100% |
-| shove | 98% | 95% |
-| yawkick | 85% | 85% |
-| fishtail | 78% | 72% |
-| patch | 85% | 90% |
-| push | 100% | 100% |
-| power | 42% | 48% |
-| lift | 100% | 100% |
-| roll | 100% | 100% |
+| Skill | 0 | 3.0M | 6.1M |
+|---|---|---|---|
+| speed | 75% | 85% | 88% |
+| brake | 10% | 80% | 98% |
+| circle | 100% | 100% | 100% |
+| scurve | 100% | 100% | 100% |
+| shove | 98% | 95% | 95% |
+| yawkick | 85% | 85% | 88% |
+| fishtail | 78% | 72% | 72% |
+| patch | 85% | 90% | 92% |
+| push | 100% | 100% | 100% |
+| power | 42% | 48% | 48% |
+| lift | 100% | 100% | 100% |
+| roll | 100% | 100% | 100% |
 
-Drill exam unchanged at 3.0M: no crashes, error 0.14.
+Drill exam unchanged at 3.0M and 6.1M: no crashes, error 0.14.
 
 Owner, on what they do in a power slide on corner exit: "Lift a little bit keep some throttle (maybe 50%) and mostly counter steer, both at the same time"
 

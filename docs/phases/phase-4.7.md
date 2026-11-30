@@ -651,6 +651,16 @@ Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if th
 - **Prediction (owner, before the drills):** "I think it can learn to do both drills but it won't transfer that to the track."
 - Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
 
+### Two layers, step 1: the lower layer on the drill pad (`runs/p49-lower`, `SDC_REAL=truggy3`)
+
+- **Pad** (`sdc/phase47/drillpad.py`): flat loops with the race loops' 3 m lane, random sizes per seed, half driven the other way. Dog bone: two 18–30 m straights, each end a short kink out then a 3.3–5 m turn back round. Four cone: a 22–32 m straightaway, a 3.2–3.8 m hairpin, an S-bend, a short straight and a wider turn back onto the straightaway.
+- **Lower layer** (`sdc/phase47/lower.py`): the sensors-only car's inputs plus two orders, target speed and target path curvature. GRU memory as the students; nothing tells it the grip. Car: truggy3 without the worn surface (rotor and centre diff in). Grip from the training range.
+- **Orders on the pad:** curvature = the curve 0.15 s ahead plus a pull back to the lane centre; speed = a plan from a cornering budget (2–5.5 m/s²), braking (2–4.5 m/s²) and top speed (6–10 m/s) drawn per drill, some beyond the grip.
+- **Reward:** 0.1 − 0.03 × speed error² − 0.3 × yaw-rate error² per step; a crash −10 and the drill ends.
+- **Learning:** copy FollowOrders (the teacher's speed loop and curve feed-forward, tracking the yaw rate, no lane feedback) for 3M steps (DAgger), then PPO with a critic that sees the true state and grip. 12 h, 3 workers × 64 cars.
+- **Scores:** a drill exam (20 fixed pads, gate range) and a track test (the 150 selection runs on truggy3, the teacher's orders, the teacher's air control in the air).
+- **FollowOrders itself:** exam 0 crashes, speed error 1.37 m/s, yaw-rate error 0.38 rad/s. Track test 114/150 finished, lap 27.88 s, race 591.2 s (teacher 579.5 s).
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

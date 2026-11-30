@@ -747,6 +747,33 @@ Owner: "Let's try learning them racing but keep a note that we can move them to 
 
   In each drill the car is driving to orders when the trouble is applied: a shove or yaw kick on the chassis, a grip drop for a stretch, a bump. It is scored on getting back to its orders, how long that takes, and staying in the lane.
 
+### Skill exams, baseline (`sdc/phase47/skills.py`, `runs/p49-skills-*.json`)
+
+40 reps per skill at gate-range grip and physics; low grip = friction ≤ 0.78. Pass marks are in the module docstring. A recovery passes when the car is back under control within 1 s of the trouble ending: slip under 6°, pointing within 15° of the track, within 1 m of the centre line, held 0.3 s.
+
+| Skill | FollowOrders pass | low grip | Drill layer (15.2M) pass | low grip |
+|---|---|---|---|---|
+| speed | 98% | 93% | 75% | 73% |
+| brake | 95% | 100% | 15% | 0% |
+| circle | 100% | 100% | 100% | 100% |
+| scurve | 15% | 46% | 100% | 100% |
+| shove | 100% | 100% | 98% | 93% |
+| yawkick | 95% | 93% | 82% | 73% |
+| fishtail | 92% | 100% | 82% | 67% |
+| patch | 90% | 71% | 88% | 64% |
+| push | 95% | 93% | 100% | 100% |
+| power | 52% | 0% | 40% | 7% |
+| lift | 100% | 100% | 100% | 100% |
+| roll | 98% | 93% | 100% | 100% |
+
+The drill layer fails:
+- **Braking to a cone:** it rarely stops; the drill orders never went below about 2 m/s.
+- **Power oversteer:** low grip especially.
+- **Yaw kick and fishtail:** on low grip.
+- **Holding speed:** 75%; it sits about 0.2 m/s off.
+
+FollowOrders fails S-curves (it lags the turn orders) and power oversteer. Not examined yet, no order for them: intentional slides, jumps, air control.
+
 ### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
 
 The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.

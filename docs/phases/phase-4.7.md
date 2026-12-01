@@ -1089,3 +1089,7 @@ The car was lifted 1.2 m with its wheels spinning at 8 m/s. One action was held 
 | left + brake | 0° | +55° | 0° |
 
 Pitch control is strong: throttle drops the nose and brake lifts it. Steering alone mostly rolls the car. Steering with throttle gives some yaw, about 11° in 0.4 s, with a lot of roll. Steering with the brake does nothing, because the wheels stop. The coast pitch drift (+26°) likely comes from the test setup, where the wheels were spun up instantly.
+
+Owner, 2026-12-01, on yaw in the air: "Not much yaw, maybe 10-20 deg on a big jump. 2:1 sounds about right"
+
+So the sim's air yaw (about 11° in 0.4 s, with about 2° of roll per degree of yaw) matches the owner's car. Air control plan: one air order with a pitch target first (match the landing ground's slope). A yaw target (line up with the direction of travel, up to 10-20°) comes as a second step.

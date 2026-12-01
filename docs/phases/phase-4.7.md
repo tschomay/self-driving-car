@@ -1093,3 +1093,20 @@ Pitch control is strong: throttle drops the nose and brake lifts it. Steering al
 Owner, 2026-12-01, on yaw in the air: "Not much yaw, maybe 10-20 deg on a big jump. 2:1 sounds about right"
 
 So the sim's air yaw (about 11° in 0.4 s, with about 2° of roll per degree of yaw) matches the owner's car. Air control plan: one air order with a pitch target first (match the landing ground's slope). A yaw target (line up with the direction of travel, up to 10-20°) comes as a second step.
+
+### Air control: the pitch order
+
+- **Order θ\*:** the pitch to land at, given only while airborne (0 on the ground). For now it is the slope where the ballistic arc meets the ground (the owner's "match whatever angle ground you're landing on"). Later the racing layer gives it. The lower net takes a third order input. Older nets load with a zero column for it (`lo.load_net`), so they act exactly as before on the ground.
+- **Jump pad:** an oval (straights 32-40 m) with one jump on each straight, the race loops' kinds (double, table, drop) and sizes. The speed order is each jump's design speed from 6 m before the kicker.
+- **Exam `air`:** one lap, two jumps. A pass needs every landing (0.16 s or more in the air) within 10° of the ground's slope at touchdown, and no crash.
+- **Air coach (`lo.air_control`, FollowOrders in the air):** Phase 4.5's air control, with wheels straight and throttle u0 + kp(θ\* − pitch) − kd·pitch rate, where u0 is the throttle at takeoff. With the teacher's kp 6 and kd 0.5 it overshot. The car leaves a kicker about 30° nose up while already rotating nose down at about 2 rad/s, so the coach braked hard and the car landed up to 38° nose down. Gain sweep, 24 reps, FollowOrders:
+
+| kp \ kd | 1 | 2 | 3 |
+|---|---|---|---|
+| 2 | 71% (err +3.5 ± 5.4°) | 25% | 13% |
+| 4 | 88% (−1.4 ± 4.0°) | 67% | 21% |
+| 6 | 83% (−3.3 ± 3.7°) | 88% (+2.4 ± 2.6°, all within 10°) | 75% |
+
+Taken: kp 6, kd 2. On 40 reps it passes 92.5%, and its 3 failures are running off the lane after a good landing. The air coach teaches every airborne step (own 2). At touchdown the reward gets −10·(pitch − θ\*)².
+
+**p49-air1** (seed 9, 8 h) starts from skills8 at 3.69M with the skills8 settings plus the jump pad. At step 0: air 0%, everything else as before.

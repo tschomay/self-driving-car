@@ -1073,3 +1073,19 @@ Owner, 2026-12-01, on the power plateau: "We tried estimating speed in the past 
 Decision: accept power recovery at about 85% (60% low grip) and move on to the next skills. If power slides cost crashes once racing, add the speed estimator from history of the spatial sensors (1.5).
 
 Owner, 2026-12-01, on the pitch at landing: "Depends if you're on the down slope or past it, but generally you want to match whatever angle ground you're landing on. Maybe a separate step, but we should add yaw control too. If you take off at an angle, you can often straighten out in the air with steering and throttle/brake. Typically you do some amount of both"
+
+#### Can the car turn itself in the air? (sim check)
+
+The car was lifted 1.2 m with its wheels spinning at 8 m/s. One action was held for 0.4 s, and the table gives the change over that time. Positive yaw is to the left. Scratch script airyaw.py.
+
+| Action | yaw | pitch | roll |
+|---|---|---|---|
+| coast | +0.5° | +26° | −3° |
+| steer left | −1° | +27° | +8° |
+| steer right | +2° | +27° | −14° |
+| throttle | +4° | −22° | −6° |
+| brake | 0° | +55° | −1° |
+| left + throttle | −11° | −18° | +21° |
+| left + brake | 0° | +55° | 0° |
+
+Pitch control is strong: throttle drops the nose and brake lifts it. Steering alone mostly rolls the car. Steering with throttle gives some yaw, about 11° in 0.4 s, with a lot of roll. Steering with the brake does nothing, because the wheels stop. The coast pitch drift (+26°) likely comes from the test setup, where the wheels were spun up instantly.

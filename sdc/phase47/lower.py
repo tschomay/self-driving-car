@@ -63,7 +63,8 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # Steps where the trouble overrides the throttle are not the policy's and are left out of the policy loss. init: a
 # coach: weight of a copy loss toward FollowOrders on recovery steps only (from a trouble's start to 1.5 s after it
 # ends), alongside PPO: the scripted follower recovers from low-grip slides the net crashes in (p49-skills2 at 6.1M).
-# coach_lift: the coach's throttle is 0 on recovery steps (the lift style won in sdc/phase47/styles.py).
+# coach_lift: the coach's throttle is 0 on recovery steps while the slip is over 6 deg (the lift style won in
+# sdc/phase47/styles.py). Lifting through the whole window taught a lift in plain driving (p49-skills5: speed 2.5%).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -208,7 +209,10 @@ def _worker(conn, seed, n, cfg):
         a = follow(c, *cur[i])
         tb = trouble[i]
         if cfg["coach_lift"] and tb is not None and tb.start is not None and c.t < tb.end + 75:
-            a[1] = 0.0
+            R = c.d.xmat[1].reshape(3, 3)
+            v = c.d.qvel[:3]
+            if abs(np.arctan2(R[:, 1] @ v, max(abs(R[:, 0] @ v), 0.5))) > np.deg2rad(6):
+                a[1] = 0.0          # lift only while sliding
         return a
 
     for i, c in enumerate(b.cars):

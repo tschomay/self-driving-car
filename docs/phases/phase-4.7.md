@@ -955,3 +955,16 @@ Go-ahead: run it after the current queue, on whichever car and setup gives the b
 Owner's correction: "It's probably called a dog bone rather than a wishbone, but I think you understood anyway."
 
 **Prediction (owner, before the two-layer test):** "My prediction is that this is a better way to teach it, but our first attempt won't be so successful. I think we're going to need some tweaking because of the handoff between skills and racing. And so the RL learner might not pick up enough off the bat. This seems like we're asking a lot from it, and every time we've done that, we lose driving capability. So my prediction is the first pass will not work very well, but we'll get some ideas to make it better, and this will be the way forward."
+
+#### skills5 at 3M: the lift coach broke plain driving
+
+| Skill | skills4 3M | skills5 3M |
+|---|---|---|
+| speed | 95% | 2.5% |
+| brake | 88% | 0% |
+| power | 88% | 80% |
+| fishtail / yaw kick / shove | 90 / 93 / 95% | 100 / 98 / 100% |
+
+The net held speeds about 15% under the order. It stopped short of the cone. Cause: the coach asked for throttle 0 for the whole 1.5 s after the trouble, when the car already looks like it is driving normally. The net cannot tell those steps from plain driving, so it learned to lift everywhere.
+
+Fix: the coach lifts only while the slip is over 6°. skills5 was stopped, and **p49-skills6** (seed 6, 8 h) starts again from skills4 at 6.88M with the fixed coach.

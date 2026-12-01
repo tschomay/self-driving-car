@@ -56,13 +56,14 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="")
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
 # Steps where the trouble overrides the throttle are not the policy's and are left out of the policy loss. init: a
 # coach: weight of a copy loss toward FollowOrders on recovery steps only (from a trouble's start to 1.5 s after it
 # ends), alongside PPO: the scripted follower recovers from low-grip slides the net crashes in (p49-skills2 at 6.1M).
+# coach_lift: the coach's throttle is 0 on recovery steps (the lift style won in sdc/phase47/styles.py).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -204,7 +205,11 @@ def _worker(conn, seed, n, cfg):
         return priv_obs(c, cur[i][0], cur[i][1], cur[i][2], ords[i])
 
     def expert(i, c):
-        return follow(c, *cur[i])
+        a = follow(c, *cur[i])
+        tb = trouble[i]
+        if cfg["coach_lift"] and tb is not None and tb.start is not None and c.t < tb.end + 75:
+            a[1] = 0.0
+        return a
 
     for i, c in enumerate(b.cars):
         reset(i, c)

@@ -900,6 +900,12 @@ Six scripted styles drive from a trouble's start to 1.5 s after it ends (FollowO
 
 skills4 at 6.1M (resumed at 3.9M after a container restart): 40 reps all skills 88-100% (power 92%, fishtail 100%, yawkick 92%, brake 88%); drill exam no crashes. 120 reps: power 86% / 12% crash / 62% low grip, fishtail 100% / 0% / 100%, yawkick 92% / 8% / 80%, shove 96% / 2% / 89%. Power on low grip: 38% (skills3 9.1M) → 51% (skills4 3.0M) → 62%.
 
+Owner, on lifting mid-corner on loose dirt and keeping a slide: "It can but not too much. I don't doubt your results that letting off throttle ends the slide. My comment was more about if you can control it in a corner it can pay off to keep the slide. But on these cars that stable slide around a corner might be a really small window, in which case recover then continue is a good policy"
+
+Taken: mild lift-off oversteer in the sim is plausible. Recovering (lift, quick unwind) is the controls layer's skill; holding a slide through a corner is a racing choice, for the intentional-slide order and the racing layer. The coach changes to the lift style.
+
+Stopped skills4 at 6.9M. `runs/p49-skills5` (seed 5, 8 h) from there: as skills4, plus `coach_lift=1` (the coach's throttle is 0 on recovery steps).
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

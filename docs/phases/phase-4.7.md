@@ -1067,3 +1067,7 @@ Change: **p49-skills8** (seed 8, 6 h) starts from skills7 with coach_honest=1. T
 | honest follower (scripted) | 92.5 / 87% |
 
 Power on low grip has sat at about 60% through four coach changes.
+
+Owner, 2026-12-01, on the power plateau: "We tried estimating speed in the past from history of the current spatial sensors. I think it worked but didn't help. I'm ok with trying 1 and maybe add that estimator as a 1.5 if it isn't enough."
+
+Decision: accept power recovery at about 85% (60% low grip) and move on to the next skills. If power slides cost crashes once racing, add the speed estimator from history of the spatial sensors (1.5).

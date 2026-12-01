@@ -1030,3 +1030,11 @@ The \|slip\| column comes from an earlier 40-rep run on absolute values, so it i
 The net knows which way it is sliding but only roughly how far: about 5° off, when the unwind decision lies between 15° and 6°. The scripted follower does not read the slip, though. It tracks yaw rate against the path, which the gyro gives directly, and its wheel-speed-only version passed 92.5%. So the sensors suffice for that strategy. The fault is more likely training than sensing.
 
 Test: **p49-skills7** (seed 7, 6 h) starts from skills6 at 6.64M with the coach on power recoveries weighted 4× (coach_power=4).
+
+#### skills7 at 3M (coach 4× on power recoveries)
+
+40-rep eval: speed 92.5%, brake 77.5%, scurve 85%, power 92.5%, other recoveries 92–100%.
+
+120-rep power: 84% / 58% low grip, no better than skills6 (82 / 56%).
+
+Low-grip steering trace: −0.62 at 0.1 s, −0.39 at 0.2 s, −0.35 at 0.4 s, −0.07 at 0.7 s. That is nearly the same as skills6. A 4× coach did not pull the unwind earlier. The copy error on recovery steps stays high (bc_mse 0.043 weighted). The follower's steering is a simple function of what the net senses (curve feed-forward minus 0.3 × (gyro − speed × curvature)), yet the net does not fit it on these steps.

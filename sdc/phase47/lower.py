@@ -56,7 +56,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -66,6 +66,8 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # coach_lift: the coach's throttle is 0 on recovery steps while the slip is over 6 deg (the lift style won in
 # sdc/phase47/styles.py). Lifting through the whole window taught a lift in plain driving (p49-skills5: speed 2.5%).
 # coach_power: the coach's weight on power-slide recovery steps is multiplied by this (own == 3 marks them).
+# coach_honest: the coach reads speed from the wheel speeds, not the true speed, so its action is a function of
+# what the net senses (its true-speed throttle could not be fitted from the sensors after a power slide).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -207,7 +209,11 @@ def _worker(conn, seed, n, cfg):
         return priv_obs(c, cur[i][0], cur[i][1], cur[i][2], ords[i])
 
     def expert(i, c):
-        a = follow(c, *cur[i])
+        if cfg["coach_honest"]:   # the coach's speed from the wheels (the slower axle), as the net senses it
+            w = c.d.qvel[c.spin_dof] * c.wheel_r
+            a = follow(c, cur[i][0], cur[i][1], dict(cur[i][2], v_fwd=float(min(w[:2].mean(), w[2:].mean()))))
+        else:
+            a = follow(c, *cur[i])
         tb = trouble[i]
         if cfg["coach_lift"] and tb is not None and tb.start is not None and c.t < tb.end + 75:
             R = c.d.xmat[1].reshape(3, 3)

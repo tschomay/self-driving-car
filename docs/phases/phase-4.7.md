@@ -1038,3 +1038,16 @@ Test: **p49-skills7** (seed 7, 6 h) starts from skills6 at 6.64M with the coach 
 120-rep power: 84% / 58% low grip, no better than skills6 (82 / 56%).
 
 Low-grip steering trace: −0.62 at 0.1 s, −0.39 at 0.2 s, −0.35 at 0.4 s, −0.07 at 0.7 s. That is nearly the same as skills6. A 4× coach did not pull the unwind earlier. The copy error on recovery steps stays high (bc_mse 0.043 weighted). The follower's steering is a simple function of what the net senses (curve feed-forward minus 0.3 × (gyro − speed × curvature)), yet the net does not fit it on these steps.
+
+#### Can the net fit the coach? (offline, skills7 3M)
+
+The net drove 48 power reps; the coach's action was recorded on every step. A copy was fine-tuned on the coach loss alone, recovery steps only, 36 reps train and 12 held out:
+
+| | steer mse | throttle mse |
+|---|---|---|
+| start | 0.0063 | 0.028 |
+| after 8 epochs | 0.0039 | 0.015 |
+
+Steering already matches the coach on the net's own states (rms 0.08). The net's long counter-steer is what the coach itself asks for once the slip has grown. The gap is in the throttle (rms 0.17 at the start, and it fits slowly). The coach's throttle uses the true speed. After a power slide the wheel speeds read far above it (7.4 against 4.7 m/s), so the sensors cannot tell the net what the coach's throttle will be. The honest follower, with speed from the wheels, passed power 92.5% (87% low grip).
+
+Change: **p49-skills8** (seed 8, 6 h) starts from skills7 with coach_honest=1. The coach reads its speed from the wheel speeds, so its action is a function of what the net senses. Other settings as skills7.

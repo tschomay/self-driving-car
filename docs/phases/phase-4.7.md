@@ -880,6 +880,24 @@ Both catch the slide with full opposite lock. The follower unwinds it within 0.2
 
 Owner, on when to unwind the counter-steer: "I think it's rate of rotation. I typically have to be pretty quick to back off the counter steer. Honestly the way most of my cars have handled, once I get into a power slide I can let go of steering (I.e., straight) and corner using throttle. If I hit something or land poorly that causes a slide, something hard counter steer plus throttle pull me out of it. But you have to be really careful about the snap back because that's often worse than the initial slide. This really depends on the car, surface, and scenario. Probably best to do some wide experimentation and see what works best."
 
+### Recovery styles (`sdc/phase47/styles.py`, `runs/p49-styles.json`)
+
+Six scripted styles drive from a trouble's start to 1.5 s after it ends (FollowOrders otherwise); speed from the wheel speeds (the slower axle) for all, true slip allowed. 120 reps per cell: pass / crash / low-grip pass / snap-back (after settling under 6°, the slip passes 8° the other way).
+
+| Style | power | fishtail | yawkick | shove |
+|---|---|---|---|---|
+| follow (yaw-rate unwind, gain 0.3) | 93 / 0 / 89 / 0 | 97 / 2 / 98 / 12 | 90 / 6 / 80 / 11 | 92 / 0 / 77 / 8 |
+| fast (gain 0.6) | 95 / 0 / 93 / 0 | 91 / 6 / 95 / 18 | 88 / 5 / 75 / 20 | 96 / 0 / 89 / 2 |
+| slow (gain 0.15) | 73 / 19 / 38 / 1 | 78 / 19 / 61 / 12 | 78 / 13 / 48 / 10 | 92 / 2 / 80 / 2 |
+| straight (wheels straight, throttle 0.5, until slip < 6°) | 58 / 23 / 13 / 0 | 72 / 6 / 45 / 25 | 71 / 26 / 39 / 5 | 98 / 0 / 93 / 2 |
+| hard (full opposite lock + throttle 0.5 until the extra rotation stops) | 91 / 0 / 87 / 2 | 91 / 7 / 91 / 16 | 91 / 6 / 80 / 19 | 92 / 0 / 77 / 8 |
+| lift (follow's steering, throttle 0) | 92 / 1 / 87 / 0 | 100 / 0 / 100 / 2 | 99 / 0 / 98 / 6 | 96 / 0 / 89 / 0 |
+
+- Unwinding slowly fails, as the owner said ("pretty quick to back off").
+- Wheels straight on throttle fails here, except after a shove. The exam asks for the car back near the centre line within 1 s, which a throttle-steered slide may not meet; it may still be a racing tool.
+- Hard counter-steer works about as well as the yaw-rate unwind, with more snap-back.
+- A full lift with a quick yaw-rate unwind is best on three of four, with the least snap-back. This runs against the owner's experience ("Lift a little bit keep some throttle"), and the lift-off trouble passes 100% for every driver: the sim may under-model lift-off oversteer.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

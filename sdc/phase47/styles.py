@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 from multiprocessing import Pool
 
 import numpy as np
@@ -63,10 +64,13 @@ def make_follow(style):
             a = _yaw_follow(car, vs, k, s, 0.3)
             a[1] = 0.0
             return a
-        if style == "straight":
-            if abs(slip) > np.deg2rad(6) and not getattr(car, "_done", False):
-                return np.array([0.0, 0.5], np.float32)
-            car._done = True
+        if style == "straight":   # from when the slide passes 6 deg until it is back under 6 deg
+            if abs(slip) > np.deg2rad(6):
+                car._slid = True
+            if getattr(car, "_slid", False) and not getattr(car, "_done", False):
+                if abs(slip) > np.deg2rad(6):
+                    return np.array([0.0, 0.5], np.float32)
+                car._done = True
             return _yaw_follow(car, vs, k, s, 0.3)
         if style == "hard":
             w, v = float(car.d.qvel[5]), max(_speed(car), 0.5)
@@ -114,23 +118,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reps", type=int, default=120)
     ap.add_argument("--skills", default="power,fishtail,yawkick,shove")
+    ap.add_argument("--styles", default=",".join(STYLES))
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     skills = a.skills.split(",")
     res = {}
     with Pool(4, maxtasksperchild=20) as p:
-        for style in STYLES:
+        for style in a.styles.split(","):
             for skill in skills:
                 rs = p.map(one, [(style, skill, k) for k in range(a.reps)])
                 low = [r for r in rs if r["friction"] <= 0.78]
                 res[f"{style}/{skill}"] = dict(
-                    pass_=round(np.mean([r["pass"] for r in rs]), 3),
-                    crash=round(np.mean([r["crash"] for r in rs]), 3),
-                    low_pass=round(np.mean([r["pass"] for r in low]), 3) if low else None,
-                    snap=round(np.mean([r["snap"] for r in rs]), 3))
+                    pass_=round(float(np.mean([r["pass"] for r in rs])), 3),
+                    crash=round(float(np.mean([r["crash"] for r in rs])), 3),
+                    low_pass=round(float(np.mean([r["pass"] for r in low])), 3) if low else None,
+                    snap=round(float(np.mean([r["snap"] for r in rs])), 3))
                 print(style, skill, res[f"{style}/{skill}"], flush=True)
     if a.out:
-        json.dump(res, open(a.out, "w"), indent=1)
+        old = json.load(open(a.out)) if Path(a.out).exists() else {}
+        json.dump({**old, **res}, open(a.out, "w"), indent=1)
 
 
 if __name__ == "__main__":

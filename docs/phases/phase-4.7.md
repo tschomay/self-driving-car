@@ -898,6 +898,8 @@ Six scripted styles drive from a trouble's start to 1.5 s after it ends (FollowO
 - Hard counter-steer works about as well as the yaw-rate unwind, with more snap-back.
 - A full lift with a quick yaw-rate unwind is best on three of four, with the least snap-back. This runs against the owner's experience ("Lift a little bit keep some throttle"), and the lift-off trouble passes 100% for every driver: the sim may under-model lift-off oversteer.
 
+skills4 at 6.1M (resumed at 3.9M after a container restart): 40 reps all skills 88-100% (power 92%, fishtail 100%, yawkick 92%, brake 88%); drill exam no crashes. 120 reps: power 86% / 12% crash / 62% low grip, fishtail 100% / 0% / 100%, yawkick 92% / 8% / 80%, shove 96% / 2% / 89%. Power on low grip: 38% (skills3 9.1M) → 51% (skills4 3.0M) → 62%.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

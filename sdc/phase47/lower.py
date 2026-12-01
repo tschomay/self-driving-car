@@ -42,6 +42,7 @@ from torch import nn
 from sdc.jumps import car as cr
 from sdc.jumps import env as je
 from sdc.jumps import real as rl
+from sdc.jumps.driver import landing_slope
 from sdc.phase1 import my_ppo as owner
 from sdc.phase4 import my_gru
 from sdc.phase4 import train_rnn as trr
@@ -56,7 +57,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -68,12 +69,16 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # coach_power: the coach's weight on power-slide recovery steps is multiplied by this (own == 3 marks them).
 # coach_honest: the coach reads speed from the wheel speeds, not the true speed, so its action is a function of
 # what the net senses (its true-speed throttle could not be fitted from the sensors after a power slide).
+# Air (jump pad, skill "air"): the order theta* while airborne, the air coach on airborne steps (own 2) and a
+# touchdown penalty w_land * (pitch - theta*)^2.
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
 SKILL_ORDERS = ("speed", "brake", "circle", "scurve")
 K_Y, K_PSI, LOOK, K_MAX = 1.33, 2.0, 0.15, 0.45    # the order giver's lane pull (the teacher's, in curvature units)
-N_ORD = 2
+N_ORD = 3          # v*, k*, and in the air theta* (the pitch to land at; 0 on the ground)
+OBS_SENSORS = 80
+AIR_KP, AIR_KD = 6.0, 0.5   # the truggy teacher's air control (sdc/phase46/teacher.py TRUGGY: kp 6)
 PRIV_DIM = 16
 CRASHES = ("off the lane", "rolled over", "stuck")
 TEACHER_BAR = 579.5                                  # the teacher's race time on truggy3 (p49 racer docs)
@@ -123,15 +128,51 @@ class Orders:
         s = car.state()
         v = max(s["v_fwd"], 0.5)
         k = float(car.course.curvature(s["x"] + LOOK * v)) - K_Y * s["y"] - K_PSI * s["yaw"]
+        # theta*: in the air, land matching the ground (owner: "generally you want to match whatever angle ground
+        # you're landing on"); the racing layer will give it, here the ballistic landing point's slope
+        car.th_order = landing_slope(car.course, s)[0] if car.airborne else 0.0
         return self.speed(car, s, s["x"]), float(np.clip(k, -K_MAX, K_MAX)), s
 
 
-def order_feats(vs, k):
-    return np.array([vs / 10.0, k * 3.0], np.float32)
+def order_feats(vs, k, th=0.0):
+    return np.array([vs / 10.0, k * 3.0, th * 3.0], np.float32)
+
+
+def pad_orders(sd):
+    """A lower-layer state dict from before the air order (2 orders): add a zero input column for theta*, so the
+    net acts exactly as before on the ground."""
+    old = OBS_SENSORS + 2
+    out = {}
+    for k, v in sd.items():
+        if v.dim() == 2 and v.shape[1] in (old, old + 64) and (k.startswith("cells.") or k.startswith(("actor.0", "critic.0"))):
+            v = torch.cat([v[:, :old], torch.zeros(v.shape[0], 1, dtype=v.dtype), v[:, old:]], 1)
+        out[k] = v
+    return out
+
+
+def load_net(net, sd_or_path):
+    sd = torch.load(sd_or_path) if isinstance(sd_or_path, (str, Path)) else sd_or_path
+    if sd["cells.0.p.Wz.weight"].shape[1] == OBS_SENSORS + 2:
+        sd = pad_orders(sd)
+    net.load_state_dict(sd)
+    return net
+
+
+def air_control(car, th, s):
+    """The air coach (Phase 4.5's ExpertDriver): wheels straight; throttle about the one at takeoff, more to lift
+    the nose, less (or brake) to drop it, toward theta*."""
+    if getattr(car, "_u0", None) is None:
+        car._u0 = float(car.last_act[1])
+    thr = car._u0 + AIR_KP * (th - s["pitch"]) - AIR_KD * s["pitch_rate"]
+    return np.array([0.0, np.clip(thr, -1, 1)], np.float32)
 
 
 def follow(car, vs, k, s):
-    """FollowOrders: the teacher's speed loop and curve feed-forward plus yaw-rate tracking (no lane feedback)."""
+    """FollowOrders: the teacher's speed loop and curve feed-forward plus yaw-rate tracking (no lane feedback).
+    In the air: air_control toward the car's theta* order."""
+    if car.airborne:
+        return air_control(car, getattr(car, "th_order", 0.0), s)
+    car._u0 = None
     v = max(s["v_fwd"], 0.5)
     w = float(car.d.qvel[5])
     steer = np.arctan(WHEELBASE * k) / cr.STEER_MAX - 0.3 * (w - v * k)
@@ -192,7 +233,7 @@ def _worker(conn, seed, n, cfg):
         if cfg["skills"]:
             if c.course.seed >= sk.SKILL0:
                 kind = sk.PADS[(c.course.seed - sk.SKILL0) // 1000]
-                skill = dict(oval=rng.choice(["speed", "brake"]), circle="circle", weave="scurve")[kind]
+                skill = dict(oval=rng.choice(["speed", "brake"]), circle="circle", weave="scurve", jump="air")[kind]
                 ords[i].v = sk._orders_for(skill, c.course, rng)[0]
             if rng.random() < cfg["trouble_p"]:
                 kinds = list(sk.TROUBLE_ON)
@@ -203,7 +244,7 @@ def _worker(conn, seed, n, cfg):
         cur[i] = ords[i](c)
 
     def ob(i):
-        return np.concatenate([base[i], order_feats(cur[i][0], cur[i][1])])
+        return np.concatenate([base[i], order_feats(cur[i][0], cur[i][1], getattr(b.cars[i], 'th_order', 0.0))])
 
     def pv(i, c):
         return priv_obs(c, cur[i][0], cur[i][1], cur[i][2], ords[i])
@@ -252,9 +293,14 @@ def _worker(conn, seed, n, cfg):
                     tb.finish(c)
                     if c.t - tb.end < 75:
                         own[i] = 3 if tb.kind == "power" else 2
+            was_air, th = c.airborne, getattr(c, "th_order", 0.0)
+            if was_air and own[i] == 1:
+                own[i] = 2              # the air coach (air_control) teaches the air
             _, te, tr, reason = c.step(a, 0.0, b.max_steps, 0.0, 0.0)
             base[i] = c.obs()
             r, ev, er = step_reward(c, vs, k, cfg)
+            if was_air and not c.airborne:   # touchdown: pitch against the order
+                r -= cfg["w_land"] * (c.state()["pitch"] - th) ** 2
             ep = c.__dict__.setdefault("_err", [0.0, 0.0, 0])
             ep[0] += ev * ev
             ep[1] += er * er
@@ -347,7 +393,7 @@ class Driver:
                 self.ords[i].reset(c, np.random.default_rng([c.course.seed, 7]))
             vs, k, s = self.ords[i](c)
             cur.append((vs, k, s))
-            x.append(np.concatenate([b.obs()[i], order_feats(vs, k)]))
+            x.append(np.concatenate([b.obs()[i], order_feats(vs, k, getattr(c, 'th_order', 0.0))]))
             if c.t > 0:
                 st = self.stats[i]
                 st[0] += (s["v_fwd"] - vs) ** 2
@@ -374,7 +420,7 @@ def _make(path, obs_dim, race):
     if path is None:
         return Driver(None, race)
     net = trr.RecurrentActorCritic(obs_dim=obs_dim)
-    net.load_state_dict(torch.load(path))
+    load_net(net, path)
     return Driver(net, race)
 
 
@@ -448,7 +494,7 @@ def train(out, seed=0, hours=12.0, **over):
     steps, next_eval = 0, cfg["bc_steps"]
     if cfg["init"] and not (out / "resume.pt").exists():   # continue a trained drill layer: no copy phase
         r0 = torch.load(cfg["init"], weights_only=False)
-        net.load_state_dict(r0["net"])
+        load_net(net, r0["net"])
         critic.load_state_dict(r0["critic"])
         log["init"] = dict(path=cfg["init"], steps=r0["steps"])
         cfg["bc_steps"], next_eval = 0, 0

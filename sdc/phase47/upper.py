@@ -60,7 +60,7 @@ def from_orders(vs, k):
 
 def load_lower(path):
     net = trr.RecurrentActorCritic(obs_dim=LOWER_OBS)
-    net.load_state_dict(torch.load(path))
+    lo.load_net(net, path)
     net.eval()
     return net
 
@@ -78,7 +78,7 @@ class Lower:
         x = []
         for i, c in enumerate(cars):
             vs, k = to_orders(ups[i])
-            x.append(np.concatenate([base[i], lo.order_feats(vs, k)]))
+            x.append(np.concatenate([base[i], lo.order_feats(vs, k, getattr(c, 'th_order', 0.0))]))
         with torch.no_grad():
             a_in, _, self.h = self.net.step(lo._t(np.stack(x)), self.h, self.started)
             acts = np.tanh(self.net.actor(a_in).numpy())

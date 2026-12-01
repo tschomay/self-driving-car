@@ -24,7 +24,11 @@ Each skill: a pad, orders (speed v*, path curvature k*, as the drill layer takes
             roll     roll-rate kick of 3-5 rad/s on the circle (a wheel lifts)
             pass: back under control (slip < 6 deg, pointing within 15 deg of the track, within 1 m of the centre
             line, held 0.3 s) within 1 s of the trouble ending, and no crash in the 3 s after.
-  Not examined yet (no order for them): intentional slides, jumps, air control.
+  air       jump pad (an oval with a jump on each straight, the race loops' kinds and sizes), the jump's design
+            speed into each kicker; in the air the order theta* is the slope where the car will land (owner: "generally
+            you want to match whatever angle ground you're landing on")
+            pass: every landing (0.15 s or more in the air) within 10 deg of the ground's slope, no crash
+  Not examined yet (no order for them): intentional slides, yaw in the air.
 """
 
 from __future__ import annotations
@@ -37,16 +41,17 @@ import numpy as np
 import torch
 
 from sdc.jumps import env as je
+from sdc.jumps import course as crs
 from sdc.jumps import loop as lp
 from sdc.phase4 import train_rnn as trr
 from sdc.phase47 import drillpad as dp
 from sdc.phase47 import lower as lo
 
 SKILL0 = 920_000
-PADS = ("oval", "circle", "weave")
-SKILLS = ("speed", "brake", "circle", "scurve", "shove", "yawkick", "fishtail", "patch", "push", "power", "lift", "roll")
+PADS = ("oval", "circle", "weave", "jump")
+SKILLS = ("speed", "brake", "circle", "scurve", "shove", "yawkick", "fishtail", "patch", "push", "power", "lift", "roll", "air")
 PAD_OF = dict(speed="oval", brake="oval", circle="circle", scurve="weave", shove="oval", yawkick="oval",
-              fishtail="oval", patch="circle", push="circle", power="circle", lift="circle", roll="circle")
+              fishtail="oval", patch="circle", push="circle", power="circle", lift="circle", roll="circle", air="jump")
 TROUBLE_ON = dict(shove="oval", yawkick="oval", fishtail="oval", patch="circle", push="circle", power="circle",
                   lift="circle", roll="circle")
 
@@ -54,7 +59,7 @@ TROUBLE_ON = dict(shove="oval", yawkick="oval", fishtail="oval", patch="circle",
 # ---- pads ------------------------------------------------------------------------------------------------------
 
 def _pad(kind, rng):
-    if kind == "oval":
+    if kind in ("oval", "jump"):
         L, R = rng.uniform(32, 40), rng.uniform(5, 7)
         return [(L, 0.0), (np.pi * R, 1 / R), (L, 0.0), (np.pi * R, 1 / R)]
     if kind == "circle":
@@ -93,8 +98,25 @@ def make(seed):
         center, kappa = np.roll(center, -line, 0), np.roll(kappa, -line)
         heading, _, _ = lp._geometry(center)
         z = np.zeros(n)
+        jumps = []
+        if kind == "jump":   # one jump on each straight, 10 m run-up, at least 4 m flat after
+            x = np.arange(n) * lp.DS
+            ok = True
+            for a, k in sorted(lp._runs(np.abs(kappa) < lp.STRAIGHT), key=lambda r: -r[1])[:2]:
+                s0, s1 = a * lp.DS, (a + k) * lp.DS
+                if a + k > n:                     # the straight that holds the line wraps past the end
+                    s0, s1 = s0 - n * lp.DS, s1 - n * lp.DS
+                pos = s0 + 10.0 + rng.uniform(0, max(s1 - 4.0 - s0 - 10.0 - 12.0, 0.0))
+                j = crs.build_jump(rng, x, z, pos, lp.KINDS)
+                if j.end > s1 - 3.0 or j.end > n * lp.DS - 6.0:
+                    ok = False
+                    break
+                jumps.append(j)
+            if not ok or len(jumps) < 2:
+                continue
+            jumps.sort(key=lambda j: j.start)
         return lp.LoopCourse(seed=seed, center=center, heading=heading, kappa=kappa, length=n * lp.DS,
-                             profile=z, rough=z.copy(), bank=z.copy(), jumps=[], whoops=(0.0, 0.0))
+                             profile=z, rough=np.zeros(n), bank=np.zeros(n), jumps=jumps, whoops=(0.0, 0.0))
     raise RuntimeError(f"no skill pad for seed {seed}")
 
 
@@ -200,6 +222,12 @@ def _orders_for(skill, course, rng):
         return np.full(len(course.kappa), np.sqrt(al * R)), dict(R=R, a_lat=al)
     if skill == "scurve":
         return lo._plan(course, 3.0, 3.0, 8.0), {}
+    if skill == "air":   # each jump's design speed from 6 m before its kicker to its end
+        v = lo._plan(course, 3.0, 3.0, 8.0)
+        xs = np.arange(len(v)) * course.ds
+        for j in course.jumps:
+            v[(xs >= j.start - 6.0) & (xs <= j.end)] = j.design_speed
+        return v, {}
     return lo._plan(course, 3.0, 3.0, rng.uniform(6.0, 8.0)), {}     # straight-line troubles: 6-8 m/s
 
 
@@ -223,10 +251,11 @@ def rep(skill, k, net_path):
     net = None
     if net_path:
         net = trr.RecurrentActorCritic(obs_dim=b.obs_dim + lo.N_ORD)
-        net.load_state_dict(torch.load(net_path))
+        lo.load_net(net, net_path)
         h, started = net.init_memory(1), torch.ones(1)
     trouble = Trouble(skill, rng) if skill in TROUBLE_ON else None
-    T = dict(speed=900, brake=900, circle=600, scurve=1000).get(skill, 750)
+    T = dict(speed=900, brake=900, circle=600, scurve=1000, air=1000).get(skill, 750)
+    lands, air_t = [], 0
     ev, er, off, stop_x = [], [], [], None
     rec_t, ok_run, after_end, stopped = None, 0, None, 0
     reason, v_rec = None, None
@@ -234,7 +263,7 @@ def rep(skill, k, net_path):
         vs, kk, s = giver(c)
         if net is not None:
             with torch.no_grad():
-                x = lo._t(np.concatenate([base, lo.order_feats(vs, kk)])[None])
+                x = lo._t(np.concatenate([base, lo.order_feats(vs, kk, getattr(c, "th_order", 0.0))])[None])
                 a_in, _, h = net.step(x, h, started)
                 a = np.tanh(net.actor(a_in).numpy()[0])
             started = torch.zeros(1)
@@ -248,9 +277,15 @@ def rep(skill, k, net_path):
             elif trouble.start is not None and after_end is None:
                 trouble.finish(c)
                 after_end = c.t
+        was_air = c.airborne
         _, te, tr, reason = c.step(a, 0.0, 10**6, 0.0, 0.0)
         base = c.obs()
         s = c.state()
+        air_t = air_t + 1 if c.airborne else air_t
+        if was_air and not c.airborne:
+            if air_t >= 8:   # 0.16 s or more in the air
+                lands.append(float(np.rad2deg(s["pitch"] - np.arctan(c.course.slope(s["x"])))))
+            air_t = 0
         e_v = s["v_fwd"] - vs
         e_r = float(c.d.qvel[5]) - s["v_fwd"] * kk
         straight = _straight_ahead(c.course, s["x"], 4.0) and abs(c.course.curvature(s["x"] - 2.0)) < 0.02
@@ -293,6 +328,10 @@ def rep(skill, k, net_path):
     elif skill == "circle":
         out["score"] = float(np.mean(off)) if off else float("nan")
         out["pass"] = bool(off) and out["score"] <= 0.3 and not crash
+    elif skill == "air":
+        out["score"] = float(np.max(np.abs(lands))) if lands else float("nan")
+        out["landings"] = [round(v, 1) for v in lands]
+        out["pass"] = bool(lands) and out["score"] <= 10.0 and not crash
     elif skill == "scurve":
         out["score"] = float(np.sqrt(np.mean(er)))
         out["pass"] = out["score"] <= 0.2 and not crash

@@ -1014,3 +1014,19 @@ Power steering trace on low grip (40 reps, 14 low grip). Steer is in the directi
 The net still holds counter-steer for about 0.5 s longer than the follower, the same fault as skills3. The lift coach did not change it. The container restarted at 6.14M; training resumed.
 
 Owner, 2026-12-01, on what tells them to come off the counter-steer: "There is some amount of sound and the amount of debris kicked up that help, but mostly it's just the angle of the car vs the direction of travel."
+
+#### Can the net see the slip? (probe on skills6 6.1M)
+
+Ridge regression from the net's state to the true slip angle, on power reps (80 reps; 60 train, 20 test; steps from the trouble to 1 s after it):
+
+| Input | signed slip R² | rmse | \|slip\| R² | \|slip\| rmse |
+|---|---|---|---|---|
+| GRU memory | 0.89 | 5.2° | 0.21 | 5.5° |
+| this step's sensors | 0.86 | 5.9° | 0.27 | 5.3° |
+| both | 0.90 | 4.8° | 0.55 | 4.2° |
+
+The \|slip\| column comes from an earlier 40-rep run on absolute values, so it is a rougher measure.
+
+The net knows which way it is sliding but only roughly how far: about 5° off, when the unwind decision lies between 15° and 6°. The scripted follower does not read the slip, though. It tracks yaw rate against the path, which the gyro gives directly, and its wheel-speed-only version passed 92.5%. So the sensors suffice for that strategy. The fault is more likely training than sensing.
+
+Test: **p49-skills7** (seed 7, 6 h) starts from skills6 at 6.64M with the coach on power recoveries weighted 4× (coach_power=4).

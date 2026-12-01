@@ -56,7 +56,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -65,6 +65,7 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # ends), alongside PPO: the scripted follower recovers from low-grip slides the net crashes in (p49-skills2 at 6.1M).
 # coach_lift: the coach's throttle is 0 on recovery steps while the slip is over 6 deg (the lift style won in
 # sdc/phase47/styles.py). Lifting through the whole window taught a lift in plain driving (p49-skills5: speed 2.5%).
+# coach_power: the coach's weight on power-slide recovery steps is multiplied by this (own == 3 marks them).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -239,12 +240,12 @@ def _worker(conn, seed, n, cfg):
                     tb.begin(c)
                 if tb.during(c):
                     a2 = tb.override(np.array(a, np.float32).copy())
-                    own[i] = 2 if np.array_equal(a2, a) else 0
+                    own[i] = (3 if tb.kind == "power" else 2) if np.array_equal(a2, a) else 0
                     a = a2
                 elif tb.start is not None:
                     tb.finish(c)
                     if c.t - tb.end < 75:
-                        own[i] = 2
+                        own[i] = 3 if tb.kind == "power" else 2
             _, te, tr, reason = c.step(a, 0.0, b.max_steps, 0.0, 0.0)
             base[i] = c.obs()
             r, ev, er = step_reward(c, vs, k, cfg)
@@ -559,11 +560,12 @@ def train(out, seed=0, hours=12.0, **over):
                         m = OWN[tt, i2] > 0          # steps the trouble drove are not the policy's
                         loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1)[m], LP[tt, i2][m], a[m],
                                                         cfg["clip"])   # owner
-                        rec = OWN[tt, i2] == 2
+                        rec = OWN[tt, i2] >= 2
                         if cfg["coach"] > 0 and bool(rec.any()):   # the follower coaches recoveries only
                             mu = torch.tanh(torch.stack(mus, 1).reshape(-1, mus[0].shape[-1]))
                             e = mu - EX[tt, i2]
-                            bce = e[rec].pow(2).mean()
+                            wt = 1.0 + (cfg["coach_power"] - 1.0) * (OWN[tt, i2] == 3).float()
+                            bce = (e[rec].pow(2).mean(-1) * wt[rec]).mean()
                             bc_err.append(float(bce))
                             loss = loss + cfg["coach"] * bce
                 opt.zero_grad()

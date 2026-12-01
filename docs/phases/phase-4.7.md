@@ -986,3 +986,29 @@ Owner, 2026-12-01, on lifting only during the slide: "No, that makes sense to on
 | scurve | — | 83 / 97% |
 
 No gain on power yet; it is level with skills4.
+
+#### skills6 at 6.1M
+
+40-rep eval: speed 95%, brake 82.5%, scurve 82.5%, power 92.5%.
+
+120 reps, pass / low-grip pass:
+
+| Skill | skills6 3M | skills6 6.1M |
+|---|---|---|
+| power | 85 / 62% | 82 / 56% |
+| fishtail | 98 / 96% | 98 / 96% |
+| yaw kick | 92 / 80% | 92 / 80% |
+| shove | 97 / 91% | 97 / 91% |
+| scurve | 83 / 97% | 83 / 97% |
+
+Power steering trace on low grip (40 reps, 14 low grip). Steer is in the direction of the turn; negative is counter-steer.
+
+| t after trouble | follower steer | net steer | follower slip | net slip |
+|---|---|---|---|---|
+| 0.0 s | −0.83 | −0.78 | 15° | 16° |
+| 0.1 s | −0.36 | −0.65 | 16° | 19° |
+| 0.2 s | −0.01 | −0.47 | 12° | 17° |
+| 0.4 s | +0.27 | −0.36 | 8° | 16° |
+| 0.7 s | +0.26 | −0.04 | 5° | 14° |
+
+The net still holds counter-steer for about 0.5 s longer than the follower, the same fault as skills3. The lift coach did not change it. The container restarted at 6.14M; training resumed.

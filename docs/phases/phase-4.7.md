@@ -860,6 +860,24 @@ skills3 at 9.1M: 120 reps power 78% / 18% crash / 42% low grip, fishtail 97% / 2
 
 Stopped at 9.1M. `runs/p49-skills4` (seed 4, 8 h) from there: power troubles 3x as likely (`trouble_w=power:3`), coach weight 2.0.
 
+skills4 at 3.0M (120 reps): power 82% / 15% crash / 51% low grip, fishtail 96% / 3% / 93%, yawkick 91% / 7% / 77%; drill exam no crashes.
+
+Why the power-slide throttle never changed:
+- **Wheel speeds lie at the handover.** At the end of the forced throttle all four wheels read about 7.4 m/s against a true 4.7 m/s (the centre diff shares the spin), so the net brakes hard (−0.65) on a false over-speed. They agree again by 0.2 s. The follower reads the true speed.
+- **But that is not what fails.** A follower that may only use the wheel speeds (the lower axle's average as its speed; its traction control then never acts) still passes 92% / 0% crash / 87% low grip with 120 reps. The task can be done from the sensors.
+- **The steering is what differs** (low grip, steering toward the turn, + into it, − counter-steer):
+
+| t | Follower steer | throttle | slip | Net (skills4 3.0M) steer | throttle | slip |
+|---|---|---|---|---|---|---|
+| −0.02 s | −0.86 | +1.00 | 14° | −0.74 | +1.00 | 15° |
+| 0.00 s | −0.83 | −0.11 | 15° | −0.76 | −0.63 | 16° |
+| +0.10 s | −0.36 | −0.32 | 16° | −0.72 | −0.26 | 19° |
+| +0.20 s | −0.01 | −0.25 | 12° | −0.60 | +0.01 | 20° |
+| +0.40 s | +0.27 | +0.06 | 8° | −0.44 | +0.17 | 19° |
+| +0.70 s | +0.26 | +0.26 | 5° | −0.20 | +0.25 | 20° |
+
+Both catch the slide with full opposite lock. The follower unwinds it within 0.2 s, as the yaw rate falls, and is turning into the corner again by 0.4 s. The net holds the counter-steer for most of a second, so the car runs wide and stays sideways.
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

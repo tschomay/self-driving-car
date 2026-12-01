@@ -1012,3 +1012,5 @@ Power steering trace on low grip (40 reps, 14 low grip). Steer is in the directi
 | 0.7 s | +0.26 | −0.04 | 5° | 14° |
 
 The net still holds counter-steer for about 0.5 s longer than the follower, the same fault as skills3. The lift coach did not change it. The container restarted at 6.14M; training resumed.
+
+Owner, 2026-12-01, on what tells them to come off the counter-steer: "There is some amount of sound and the amount of debris kicked up that help, but mostly it's just the angle of the car vs the direction of travel."

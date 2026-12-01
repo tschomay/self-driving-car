@@ -970,3 +970,19 @@ The net held speeds about 15% under the order. It stopped short of the cone. Cau
 Fix: the coach lifts only while the slip is over 6°. skills5 was stopped, and **p49-skills6** (seed 6, 8 h) starts again from skills4 at 6.88M with the fixed coach.
 
 Owner, 2026-12-01, on lifting only during the slide: "No, that makes sense to only cut during the slide"
+
+#### skills6 at 3M (lift coach only while sliding)
+
+40-rep eval: speed 92.5%, brake 85%, so plain driving is back. scurve fell to 77.5%.
+
+120 reps, pass / low-grip pass:
+
+| Skill | skills4 6.1M | skills6 3M |
+|---|---|---|
+| power | 86 / 62% | 85 / 62% |
+| fishtail | — | 98 / 96% |
+| yaw kick | 92 / 80% | 92 / 80% |
+| shove | — | 97 / 91% |
+| scurve | — | 83 / 97% |
+
+No gain on power yet; it is level with skills4.

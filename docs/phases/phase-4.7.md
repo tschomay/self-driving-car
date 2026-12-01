@@ -968,3 +968,5 @@ Owner's correction: "It's probably called a dog bone rather than a wishbone, but
 The net held speeds about 15% under the order. It stopped short of the cone. Cause: the coach asked for throttle 0 for the whole 1.5 s after the trouble, when the car already looks like it is driving normally. The net cannot tell those steps from plain driving, so it learned to lift everywhere.
 
 Fix: the coach lifts only while the slip is over 6°. skills5 was stopped, and **p49-skills6** (seed 6, 8 h) starts again from skills4 at 6.88M with the fixed coach.
+
+Owner, 2026-12-01, on lifting only during the slide: "No, that makes sense to only cut during the slide"

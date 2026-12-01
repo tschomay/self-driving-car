@@ -56,13 +56,14 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="")
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
 # Steps where the trouble overrides the throttle are not the policy's and are left out of the policy loss. init: a
 # coach: weight of a copy loss toward FollowOrders on recovery steps only (from a trouble's start to 1.5 s after it
 # ends), alongside PPO: the scripted follower recovers from low-grip slides the net crashes in (p49-skills2 at 6.1M).
+# trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
 SKILL_ORDERS = ("speed", "brake", "circle", "scurve")
@@ -172,6 +173,7 @@ def _worker(conn, seed, n, cfg):
         pads = list(rng.permutation(pads))[:len(courses)]
         courses = [x for pair in zip(courses, pads) for x in pair]
     trouble = [None] * n
+    tw = {k: float(v) for k, v in (x.split(":") for x in cfg["trouble_w"].split(",") if x)}
     own = np.ones(n, np.int8)     # 0: the trouble drove; 1: the policy's step; 2: the policy's, recovering
     b = je.JumpBatch(n, seed=seed, courses=courses, **dict(drill_env(False), max_steps=int(cfg["drill_s"] / cr.DT)))
     ords = [Orders() for _ in range(n)]
@@ -188,7 +190,9 @@ def _worker(conn, seed, n, cfg):
                 skill = dict(oval=rng.choice(["speed", "brake"]), circle="circle", weave="scurve")[kind]
                 ords[i].v = sk._orders_for(skill, c.course, rng)[0]
             if rng.random() < cfg["trouble_p"]:
-                trouble[i] = sk.Trouble(str(rng.choice(list(sk.TROUBLE_ON))), rng)
+                kinds = list(sk.TROUBLE_ON)
+                w = np.array([tw.get(k, 1.0) for k in kinds])
+                trouble[i] = sk.Trouble(str(rng.choice(kinds, p=w / w.sum())), rng)
                 if sk.TROUBLE_ON[trouble[i].kind] == "circle":   # on any pad: when turning, not only on a circle
                     trouble[i].due = functools.partial(_due_turning, trouble[i])
         cur[i] = ords[i](c)

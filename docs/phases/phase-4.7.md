@@ -1071,3 +1071,5 @@ Power on low grip has sat at about 60% through four coach changes.
 Owner, 2026-12-01, on the power plateau: "We tried estimating speed in the past from history of the current spatial sensors. I think it worked but didn't help. I'm ok with trying 1 and maybe add that estimator as a 1.5 if it isn't enough."
 
 Decision: accept power recovery at about 85% (60% low grip) and move on to the next skills. If power slides cost crashes once racing, add the speed estimator from history of the spatial sensors (1.5).
+
+Owner, 2026-12-01, on the pitch at landing: "Depends if you're on the down slope or past it, but generally you want to match whatever angle ground you're landing on. Maybe a separate step, but we should add yaw control too. If you take off at an angle, you can often straighten out in the air with steering and throttle/brake. Typically you do some amount of both"

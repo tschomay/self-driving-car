@@ -878,6 +878,8 @@ Why the power-slide throttle never changed:
 
 Both catch the slide with full opposite lock. The follower unwinds it within 0.2 s, as the yaw rate falls, and is turning into the corner again by 0.4 s. The net holds the counter-steer for most of a second, so the car runs wide and stays sideways.
 
+Owner, on when to unwind the counter-steer: "I think it's rate of rotation. I typically have to be pretty quick to back off the counter steer. Honestly the way most of my cars have handled, once I get into a power slide I can let go of steering (I.e., straight) and corner using throttle. If I hit something or land poorly that causes a slide, something hard counter steer plus throttle pull me out of it. But you have to be really careful about the snap back because that's often worse than the initial slide. This really depends on the car, surface, and scenario. Probably best to do some wide experimentation and see what works best."
+
 Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
 
 Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.

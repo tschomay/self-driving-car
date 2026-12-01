@@ -1051,3 +1051,19 @@ The net drove 48 power reps; the coach's action was recorded on every step. A co
 Steering already matches the coach on the net's own states (rms 0.08). The net's long counter-steer is what the coach itself asks for once the slip has grown. The gap is in the throttle (rms 0.17 at the start, and it fits slowly). The coach's throttle uses the true speed. After a power slide the wheel speeds read far above it (7.4 against 4.7 m/s), so the sensors cannot tell the net what the coach's throttle will be. The honest follower, with speed from the wheels, passed power 92.5% (87% low grip).
 
 Change: **p49-skills8** (seed 8, 6 h) starts from skills7 with coach_honest=1. The coach reads its speed from the wheel speeds, so its action is a function of what the net senses. Other settings as skills7.
+
+#### skills8 at 3M (honest coach)
+
+40-rep eval: speed 95%, brake 77.5%, scurve 77.5%, power 92.5%, other recoveries 92–100%.
+
+120-rep power: 85% / 60% low grip. No change.
+
+| Run (all at 3M unless noted) | power pass / low grip |
+|---|---|
+| skills4 6.1M (coach) | 86 / 62% |
+| skills6 (lift only while sliding) | 85 / 62% |
+| skills7 (coach 4× on power) | 84 / 58% |
+| skills8 (honest coach) | 85 / 60% |
+| honest follower (scripted) | 92.5 / 87% |
+
+Power on low grip has sat at about 60% through four coach changes.

@@ -1262,3 +1262,7 @@ Air detail (40 reps): no crashes, landing error +2.8 ± 7.2°, 94% in band, 87.5
 Power now equals the honest scripted follower (92.5 / 87%). The weak skill is now braking to a cone: 72.5%, against 98% at p49-skills 6.1M.
 
 Brake detail (40 reps): no crashes. Stop errors have a median of 0.38 m. The 11 misses are mostly just over the 0.5 m mark (0.51–0.67 m), with three at 0.8–1.3 m. The braking is a little loose rather than broken.
+
+Owner, 2026-12-02, on what to straighten to in the air: "Probably track but it could be either or somewhere in between"
+
+Read: the yaw order ψ\* is a heading at landing, measured against the track there. The default is 0 (straight down the track). The racing layer may later give anything from the track direction to the direction of travel.

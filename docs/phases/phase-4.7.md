@@ -1229,3 +1229,11 @@ The sensed coach is nearly as good as the true-state one, and its throttle is a 
 Air detail: 2.5% crash, landing error +2.4 ± 7.1°, 89% in band.
 
 The net still does not copy the sensed coach's throttle in the air: correlation 0.50, rms 0.38. It holds 0.65-0.78 while the coach goes from 0.65 to 1.0. An offline fit on the sensed coach is running, to tell a coach that cannot be fitted from training that does not fit it.
+
+#### Why the air throttle would not fit: the tanh
+
+The offline fit on the sensed coach also fits slowly: held-out throttle mse 0.187 → 0.154. One jump, step by step (air3 3M, rep 3): the coach asks for +1.00 for most of the flight, because the nose is dropping fast and the rate term saturates it. The net gives 0.80-0.92 and lands −9° and −8°. The copy loss is taken after the actor's tanh. A target at the clip can only be reached at infinity, and the loss's pull fades as the net nears it. So the net stops short of full throttle exactly when the coach wants full throttle.
+
+Fix: `coach_raw=1` takes the coach loss before the tanh, toward atanh of the coach's action clipped to ±0.95. This applies to every coached step, the recoveries included.
+
+**p49-air4** (seed 12, 8 h) starts from air3 at 3.44M, with the air3 settings plus coach_raw=1.

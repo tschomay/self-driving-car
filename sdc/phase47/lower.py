@@ -57,7 +57,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0, pad_w="")
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0, pad_w="", coach_raw=0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -73,6 +73,8 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # Air (jump pad, skill "air"): the order theta* while airborne, the air coach on airborne steps (own 2) and a
 # touchdown penalty w_land * (pitch - theta*)^2, times land_down when nose-down (owner: "better to land nose up
 # than nose down").
+# coach_raw: the coach loss before the actor's tanh, toward atanh of the coach's action clipped to +-0.95. In tanh
+# space a target at the clip (the air coach's full throttle) loses its gradient as the net nears it (air3: 0.9).
 # pad_w: extra practice on a skill pad, e.g. "jump:3" (each of its seeds listed that many times).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
@@ -629,8 +631,11 @@ def train(out, seed=0, hours=12.0, **over):
                                                         cfg["clip"])   # owner
                         rec = OWN[tt, i2] >= 2
                         if cfg["coach"] > 0 and bool(rec.any()):   # the follower coaches recoveries only
-                            mu = torch.tanh(torch.stack(mus, 1).reshape(-1, mus[0].shape[-1]))
-                            e = mu - EX[tt, i2]
+                            mu = torch.stack(mus, 1).reshape(-1, mus[0].shape[-1])
+                            if cfg["coach_raw"]:   # before the tanh: a target at the clip (full throttle) keeps its pull
+                                e = mu - torch.atanh(EX[tt, i2].clamp(-0.95, 0.95))
+                            else:
+                                e = torch.tanh(mu) - EX[tt, i2]
                             wt = 1.0 + (cfg["coach_power"] - 1.0) * (OWN[tt, i2] == 3).float()
                             bce = (e[rec].pow(2).mean(-1) * wt[rec]).mean()
                             bc_err.append(float(bce))

@@ -1221,3 +1221,11 @@ Sensed coach: the same law on the car's own attitude-filter pitch (obs 76) and g
 The sensed coach is nearly as good as the true-state one, and its throttle is a function of what the net sees. With coach_honest=1 the coach now uses it in the air (`lo.sensed_pitch`).
 
 **p49-air3** (seed 11, 8 h) starts from air2 at 9.83M, with the air2 settings and the sensed air coach.
+
+#### air3 at 3M
+
+40-rep eval: air 80%. Other skills: speed 95%, brake 70%, scurve 85%, power 92.5%, other recoveries 92.5–100%.
+
+Air detail: 2.5% crash, landing error +2.4 ± 7.1°, 89% in band.
+
+The net still does not copy the sensed coach's throttle in the air: correlation 0.50, rms 0.38. It holds 0.65-0.78 while the coach goes from 0.65 to 1.0. An offline fit on the sensed coach is running, to tell a coach that cannot be fitted from training that does not fit it.

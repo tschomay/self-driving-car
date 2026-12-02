@@ -68,7 +68,8 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # sdc/phase47/styles.py). Lifting through the whole window taught a lift in plain driving (p49-skills5: speed 2.5%).
 # coach_power: the coach's weight on power-slide recovery steps is multiplied by this (own == 3 marks them).
 # coach_honest: the coach reads speed from the wheel speeds, not the true speed, so its action is a function of
-# what the net senses (its true-speed throttle could not be fitted from the sensors after a power slide).
+# what the net senses (its true-speed throttle could not be fitted from the sensors after a power slide); in the air
+# it reads pitch and pitch rate from the attitude filter and gyro (the true-pitch air coach could not be fitted).
 # Air (jump pad, skill "air"): the order theta* while airborne, the air coach on airborne steps (own 2) and a
 # touchdown penalty w_land * (pitch - theta*)^2, times land_down when nose-down (owner: "better to land nose up
 # than nose down").
@@ -158,6 +159,15 @@ def load_net(net, sd_or_path):
         sd = pad_orders(sd)
     net.load_state_dict(sd)
     return net
+
+
+OBS_PITCH, OBS_GYRO_Y = 76, 4   # the attitude filter's pitch (/0.5) and the gyro's pitch axis (/5) in the car's obs
+
+
+def sensed_pitch(car, s):
+    """s with the pitch and pitch rate as the car's own sensors give them (attitude filter, gyro)."""
+    o = car.obs()
+    return dict(s, pitch=float(o[OBS_PITCH]) * 0.5, pitch_rate=-float(o[OBS_GYRO_Y]) * 5.0)
 
 
 def air_control(car, th, s):
@@ -255,7 +265,8 @@ def _worker(conn, seed, n, cfg):
     def expert(i, c):
         if cfg["coach_honest"]:   # the coach's speed from the wheels (the slower axle), as the net senses it
             w = c.d.qvel[c.spin_dof] * c.wheel_r
-            a = follow(c, cur[i][0], cur[i][1], dict(cur[i][2], v_fwd=float(min(w[:2].mean(), w[2:].mean()))))
+            s_h = dict(cur[i][2], v_fwd=float(min(w[:2].mean(), w[2:].mean())))
+            a = follow(c, cur[i][0], cur[i][1], sensed_pitch(c, s_h) if c.airborne else s_h)
         else:
             a = follow(c, *cur[i])
         tb = trouble[i]

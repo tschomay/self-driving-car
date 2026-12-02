@@ -1195,3 +1195,29 @@ The spread is 7.8°, the coach's 2.8°. The sensors give the pitch error to abou
 | coach throttle as clipped | 0.44 | 0.31 |
 
 Every part is visible. The coach's gains (6 on pitch, 2 on rate) multiply the small sensing errors into about ±0.23 of throttle, and the coach sits at the clip much of the time. To the net, the coach's throttle is noisy, and it learns the average. The owner: "no rush to get to the right angle. It's generally pretty smooth in the air". Next: a gentler coach, swept on the new band.
+
+#### A coach the net can copy
+
+Gentler coaches on the new band (FollowOrders, 40 reps):
+
+| kp, kd | pass | crash | landing error | in band |
+|---|---|---|---|---|
+| 2, 0.5 | 47.5% | 2.5% | −4.2 ± 7.2° | 72% |
+| 2, 1 | 82.5% | 2.5% | +3.6 ± 6.0° | 90% |
+| 3, 0.5 | 45% | 7.5% | −4.9 ± 5.6° | 72% |
+| 3, 1 | 75% | 7.5% | +0.8 ± 4.7° | 91% |
+| 4, 1 | 75% | 7.5% | −1.1 ± 4.0° | 88% |
+| 6, 2 | 92.5% | 7.5% | +2.4 ± 2.8° | 100% |
+
+Gentle is worse. The kick off the lip needs a firm answer.
+
+Sensed coach: the same law on the car's own attitude-filter pitch (obs 76) and gyro (obs 4):
+
+| kp, kd | pass | crash | landing error | in band |
+|---|---|---|---|---|
+| 6, 2 | 90% | 7.5% | +2.7 ± 3.4° | 99% |
+| 4, 1 | 77.5% | 7.5% | −0.1 ± 3.9° | 93% |
+
+The sensed coach is nearly as good as the true-state one, and its throttle is a function of what the net sees. With coach_honest=1 the coach now uses it in the air (`lo.sensed_pitch`).
+
+**p49-air3** (seed 11, 8 h) starts from air2 at 9.83M, with the air2 settings and the sensed air coach.

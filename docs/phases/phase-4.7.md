@@ -1139,3 +1139,9 @@ On the new band (−7° to +12°), 40 reps:
 The bias is gone; the spread is the problem.
 
 **p49-air2** (seed 10, 8 h) starts from air1 at 6.14M with nose-down misses costing 2× (`land_down=2`). It also gets 3× the jump pads (`pad_w=jump:3`, a new option), because air steps are a small share of practice.
+
+#### air2 at 3M
+
+40-rep eval: air 70% (new band). Other skills: speed 97.5%, brake 80%, scurve 75%, power 92.5%, other recoveries 92.5–100%.
+
+Air detail: 5% crash, landing error +1.2 ± 6.9°, 85% of landings in band (air1 6.1M: −0.8 ± 8.4°, 76%).

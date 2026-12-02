@@ -1167,3 +1167,31 @@ Can the net see its pitch error in the air? Ridge probe for pitch − θ\* on ai
 | both | 0.98 | 1.7° |
 
 The spread is 7.8°, the coach's 2.8°. The sensors give the pitch error to about 2°, so the spread is not a sensing limit. It is control, as with power. Air is still rising (45% → 57.5% → 70% → 75%), so air2 runs on.
+
+#### air2 at 9.1M: why air stalls
+
+40-rep eval: air 75% (new band). Landing error +1.9 ± 10.3°, 87% in band, 2.5% crash. Other skills unchanged.
+
+**Net against the coach** on the net's own airborne steps (40 reps, 4715 steps): the throttle rms difference is 0.43 and the correlation 0.53. The net holds about 0.75 whatever the pitch:
+
+| pitch − θ\* | net throttle | coach throttle |
+|---|---|---|
+| < −10° | 0.68 | 1.00 |
+| −10 to −3° | 0.72 | 1.00 |
+| −3 to +3° | 0.76 | 0.84 |
+| +3 to +10° | 0.78 | 0.80 |
+| > +10° | 0.73 | 0.55 |
+
+**Offline fit** (as for power, on airborne steps): steering mse 0.024 → 0.002, throttle mse 0.161 → 0.147. The throttle does not fit.
+
+**Which part is hidden?** Ridge regression from the net's inputs and memory:
+
+| Part | R² | rmse |
+|---|---|---|
+| pitch − θ\* | 0.97 | 0.030 rad |
+| pitch rate | 0.98 | 0.059 rad/s |
+| takeoff throttle u0 | 0.67 | 0.048 |
+| coach throttle before clipping | 0.91 | 0.23 |
+| coach throttle as clipped | 0.44 | 0.31 |
+
+Every part is visible. The coach's gains (6 on pitch, 2 on rate) multiply the small sensing errors into about ±0.23 of throttle, and the coach sits at the clip much of the time. To the net, the coach's throttle is noisy, and it learns the average. The owner: "no rush to get to the right angle. It's generally pretty smooth in the air". Next: a gentler coach, swept on the new band.

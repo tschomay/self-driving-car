@@ -1245,3 +1245,18 @@ Fix: `coach_raw=1` takes the coach loss before the tanh, toward atanh of the coa
 Air detail (40 reps): 2.5% crash, landing error +2.7 ± 8.8°, 92% in band. The net now follows the coach's air throttle better: rms 0.38 → 0.30, correlation 0.50 → 0.66.
 
 **Power, 120 reps: 93% pass / 6% crash / 82% low grip.** Before: skills4 6.1M 86 / 62%, skills8 3M 85 / 60%. The same tanh fault held back the power recovery coaching. The coach's counter-steer and lift sit near the clip, and the net could not reach them.
+
+#### air4 at 6.1M: air passes
+
+40-rep eval: **air 90%** (the pass mark), power 95%, yaw kick 97.5%. Others: speed 95%, brake 72.5%, scurve 82.5%, other recoveries 90–100%.
+
+Air detail (40 reps): no crashes, landing error +2.8 ± 7.2°, 94% in band, 87.5% low-grip pass.
+
+120 reps:
+
+| Skill | pass | crash | low-grip pass | before (skills8 3M) |
+|---|---|---|---|---|
+| power | 94% | 4% | 87% | 85 / 60% |
+| yaw kick | 95% | 4% | 89% | 92 / 80% |
+
+Power now equals the honest scripted follower (92.5 / 87%). The weak skill is now braking to a cone: 72.5%, against 98% at p49-skills 6.1M.

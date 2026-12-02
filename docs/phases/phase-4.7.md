@@ -1145,3 +1145,25 @@ The bias is gone; the spread is the problem.
 40-rep eval: air 70% (new band). Other skills: speed 97.5%, brake 80%, scurve 75%, power 92.5%, other recoveries 92.5–100%.
 
 Air detail: 5% crash, landing error +1.2 ± 6.9°, 85% of landings in band (air1 6.1M: −0.8 ± 8.4°, 76%).
+
+#### air2 at 6.1M
+
+40-rep eval: air 75%. Other skills: speed 95%, brake 77.5%, scurve 90%, power 92.5%, other recoveries 92.5–100%.
+
+Air detail: no crashes, landing error +0.7 ± 7.8°, 85% of landings in band.
+
+| Jump kind | landings | error | in band |
+|---|---|---|---|
+| double | 30 | −1.4 ± 9.8° | 83% |
+| table | 24 | +3.0 ± 5.6° | 92% |
+| drop | 26 | +0.6 ± 6.4° | 81% |
+
+Can the net see its pitch error in the air? Ridge probe for pitch − θ\* on airborne steps (60 reps train, 20 test):
+
+| Input | R² | rmse |
+|---|---|---|
+| GRU memory | 0.96 | 2.2° |
+| this step's sensors | 0.97 | 1.8° |
+| both | 0.98 | 1.7° |
+
+The spread is 7.8°, the coach's 2.8°. The sensors give the pitch error to about 2°, so the spread is not a sensing limit. It is control, as with power. Air is still rising (45% → 57.5% → 70% → 75%), so air2 runs on.

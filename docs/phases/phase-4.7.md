@@ -1120,3 +1120,7 @@ Air detail (40 reps): no crashes. 69% of landings are within 10°, error −4.2 
 Owner, 2026-12-02, on takeoff and landing: "Nothing on take off. Best to keep steady throttle. Also no rush to get to the right angle. It's generally pretty smooth in the air. I would say it's better to land nose up than nose down."
 
 Read: the coach already holds the takeoff throttle as its reference, and kd 2 keeps it smooth. Nose-up is the safer miss. The coach lands +2.4° on average, but the net misses nose-low (−4.2°). Planned for the next restart: a landing penalty twice as heavy for nose-down errors.
+
+Owner, 2026-12-02, on an uneven band for the air exam: "Uneven for the exam is a good idea"
+
+Changed: a landing passes from 7° nose-down to 12° nose-up of the ground (`AIR_DOWN, AIR_UP`). Training: nose-down landing misses cost twice as much (`land_down=2`). Both take effect from the next restart; air1's own evals still use ±10°.

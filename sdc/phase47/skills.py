@@ -52,6 +52,7 @@ PADS = ("oval", "circle", "weave", "jump")
 SKILLS = ("speed", "brake", "circle", "scurve", "shove", "yawkick", "fishtail", "patch", "push", "power", "lift", "roll", "air")
 PAD_OF = dict(speed="oval", brake="oval", circle="circle", scurve="weave", shove="oval", yawkick="oval",
               fishtail="oval", patch="circle", push="circle", power="circle", lift="circle", roll="circle", air="jump")
+AIR_DOWN, AIR_UP = 7.0, 12.0   # air exam band, deg against the ground at touchdown
 TROUBLE_ON = dict(shove="oval", yawkick="oval", fishtail="oval", patch="circle", push="circle", power="circle",
                   lift="circle", roll="circle")
 
@@ -331,7 +332,7 @@ def rep(skill, k, net_path):
     elif skill == "air":
         out["score"] = float(np.max(np.abs(lands))) if lands else float("nan")
         out["landings"] = [round(v, 1) for v in lands]
-        out["pass"] = bool(lands) and out["score"] <= 10.0 and not crash
+        out["pass"] = bool(lands) and all(-AIR_DOWN <= v <= AIR_UP for v in lands) and not crash
     elif skill == "scurve":
         out["score"] = float(np.sqrt(np.mean(er)))
         out["pass"] = out["score"] <= 0.2 and not crash

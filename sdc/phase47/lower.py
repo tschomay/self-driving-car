@@ -57,7 +57,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -70,7 +70,8 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # coach_honest: the coach reads speed from the wheel speeds, not the true speed, so its action is a function of
 # what the net senses (its true-speed throttle could not be fitted from the sensors after a power slide).
 # Air (jump pad, skill "air"): the order theta* while airborne, the air coach on airborne steps (own 2) and a
-# touchdown penalty w_land * (pitch - theta*)^2.
+# touchdown penalty w_land * (pitch - theta*)^2, times land_down when nose-down (owner: "better to land nose up
+# than nose down").
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -300,7 +301,8 @@ def _worker(conn, seed, n, cfg):
             base[i] = c.obs()
             r, ev, er = step_reward(c, vs, k, cfg)
             if was_air and not c.airborne:   # touchdown: pitch against the order
-                r -= cfg["w_land"] * (c.state()["pitch"] - th) ** 2
+                e = c.state()["pitch"] - th
+                r -= cfg["w_land"] * (cfg["land_down"] if e < 0 else 1.0) * e * e   # nose-down misses cost more
             ep = c.__dict__.setdefault("_err", [0.0, 0.0, 0])
             ep[0] += ev * ev
             ep[1] += er * er

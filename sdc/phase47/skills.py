@@ -28,7 +28,8 @@ Each skill: a pad, orders (speed v*, path curvature k*, as the drill layer takes
             speed into each kicker; in the air the order theta* is the slope where the car will land (owner: "generally
             you want to match whatever angle ground you're landing on")
             pass: every landing (0.15 s or more in the air) within 10 deg of the ground's slope, no crash
-  skew      jump pad, the air orders; at one takeoff the body is turned 10-20 deg about the vertical (owner: "If you take
+  skew      jump pad, the air orders; on one kicker's face, about 0.1 s before the lip, a yaw-rate kick of 4-6 rad/s
+            (no teleport: the gyro feels it) so the car takes off turned and turning (owner: "If you take
             off at an angle, you can often straighten out in the air with steering and throttle/brake")
             pass: at that landing |yaw vs the track| <= 10 deg and the pitch within the air band, no crash
   Not examined yet (no order for them): intentional slides.
@@ -40,7 +41,6 @@ import argparse
 import json
 from multiprocessing import Pool
 
-import mujoco
 import numpy as np
 import torch
 
@@ -59,6 +59,7 @@ PAD_OF = dict(speed="oval", brake="oval", circle="circle", scurve="weave", shove
 AIR_DOWN, AIR_UP = 7.0, 12.0   # air exam band, deg against the ground at touchdown
 TROUBLE_ON = dict(shove="oval", yawkick="oval", fishtail="oval", patch="circle", push="circle", power="circle",
                   lift="circle", roll="circle", skew="jump")
+SKEW_KICK = (4.0, 6.0)   # skew: yaw-rate kick on the kicker face, rad/s
 AIR_YAW = 10.0   # skew exam: |yaw vs the track| at landing, deg
 
 
@@ -161,8 +162,9 @@ class Trouble:
     def due(self, c, s):
         if self.start is not None:
             return False
-        if self.kind == "skew":   # the moment the car leaves a kicker
-            return bool(c.airborne)
+        if self.kind == "skew":   # on a kicker's face, about 0.1 s before the lip
+            x = s["x"] % c.course.length
+            return any(j.lip - 0.9 <= x <= j.lip - 0.5 for j in c.course.jumps) and not c.airborne
         if c.t * 0.02 < self.t0 or s["v_fwd"] < 3.0:
             return False
         return _straight_ahead(c.course, s["x"]) if TROUBLE_ON[self.kind] == "oval" else True
@@ -176,13 +178,8 @@ class Trouble:
         R = c.d.xmat[1].reshape(3, 3)
         if k == "shove":
             c.d.qvel[:3] += side * r.uniform(1.5, 2.5) * R[:, 1]
-        elif k == "skew":   # took off at an angle: the body turned 10-20 deg about the vertical, the velocity kept
-            d = np.deg2rad(r.uniform(10.0, 20.0)) * side
-            q = c.d.qpos[3:7].copy()
-            w2, x2, y2, z2 = q
-            w1, z1 = np.cos(d / 2), np.sin(d / 2)
-            c.d.qpos[3:7] = [w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2]
-            mujoco.mj_forward(c.m, c.d)
+        elif k == "skew":   # a twist on the kicker's face (a rut, a wheel catching): takes off turning and turned
+            c.d.qvel[5] += side * r.uniform(*SKEW_KICK)
         elif k == "yawkick":
             c.d.qvel[5] += side * r.uniform(2.0, 4.0)
         elif k == "roll":

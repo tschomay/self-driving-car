@@ -1294,3 +1294,24 @@ FollowOrders, 40 reps:
 With the yaw coach, 85% of landings are within 10° of yaw. Some skews on small jumps cannot be undone in the time available.
 
 **p49-air5** (seed 13, 8 h) starts from air4 at 6.64M with the yaw coach and skew troubles (trouble_w power:3, skew:6). Other settings as air4. At step 0: air 82.5%, skew 5%.
+
+#### air5 at 3M, and the skew redone without a teleport
+
+air5 at 3M: air 87.5%, skew 27.5% (yaw at landing: median 12.8°, 13% within 10°). scurve fell to 67.5%.
+
+Probe: the net's inputs and memory give the yaw against the track in the air only to 3.7° (R² 0.93). At ky 8 that is about ±0.5 of steering noise, the same fault as the true-pitch coach. A sensed coach on a linear yaw readout from the obs (held-out rmse 5.3°) was worse: skew 27.5%, and air fell to 60%.
+
+The deeper fault was in the trouble. It turned the body at takeoff by teleport, so the gyro never felt the turn. That breaks the earlier "no mid-drive teleport" decision. Redone: **skew is a yaw-rate kick on the kicker's face, about 0.1 s before the lip**, so the car takes off turned and still turning, and the gyro feels all of it. Kick size, FollowOrders, 40 reps:
+
+| Kick (rad/s) | coach | skew pass | crash | yaw ≤ 10° | median yaw |
+|---|---|---|---|---|---|
+| 2-3.5 | yaw coach | 87.5% | 5% | 97% | 1.7° |
+| 2-3.5 | wheels straight | 82.5% | 2.5% | 82% | 4.8° |
+| 4-6 | yaw coach | 52.5% | 17.5% | 65% | 4.2° |
+| 4-6 | wheels straight | 32.5% | 12.5% | 33% | 14.2° |
+| 6-9 | yaw coach | 20% | 62.5% | 25% | 13.0° |
+| 6-9 | wheels straight | 7.5% | 57.5% | 10% | 25.5° |
+
+Taken: 4-6 rad/s (`SKEW_KICK`). Without steering, the car lands about 14° off, the owner's "10-20 deg on a big jump", and the yaw coach takes most of it out. The coach's 52.5% is the reference for this exam, not 90%.
+
+air5 was stopped. **p49-air6** (seed 14, 8 h) starts from air4 at 6.64M with the new skew (the yaw coach steers on the true yaw). At step 0: air 82.5%, skew 47.5%.

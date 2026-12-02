@@ -1237,3 +1237,11 @@ The offline fit on the sensed coach also fits slowly: held-out throttle mse 0.18
 Fix: `coach_raw=1` takes the coach loss before the tanh, toward atanh of the coach's action clipped to ±0.95. This applies to every coached step, the recoveries included.
 
 **p49-air4** (seed 12, 8 h) starts from air3 at 3.44M, with the air3 settings plus coach_raw=1.
+
+#### air4 at 3M (coach loss before tanh)
+
+40-rep eval: air 82.5%, power 95%. Others: speed 97.5%, brake 77.5%, scurve 80%, other recoveries 90–100%.
+
+Air detail (40 reps): 2.5% crash, landing error +2.7 ± 8.8°, 92% in band. The net now follows the coach's air throttle better: rms 0.38 → 0.30, correlation 0.50 → 0.66.
+
+**Power, 120 reps: 93% pass / 6% crash / 82% low grip.** Before: skills4 6.1M 86 / 62%, skills8 3M 85 / 60%. The same tanh fault held back the power recovery coaching. The coach's counter-steer and lift sit near the clip, and the net could not reach them.

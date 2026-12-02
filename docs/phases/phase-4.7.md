@@ -1124,3 +1124,18 @@ Read: the coach already holds the takeoff throttle as its reference, and kd 2 ke
 Owner, 2026-12-02, on an uneven band for the air exam: "Uneven for the exam is a good idea"
 
 Changed: a landing passes from 7° nose-down to 12° nose-up of the ground (`AIR_DOWN, AIR_UP`). Training: nose-down landing misses cost twice as much (`land_down=2`). Both take effect from the next restart; air1's own evals still use ±10°.
+
+#### air1 at 6.1M
+
+40-rep eval (old ±10° band): air 57.5%, the other skills as at 3M (speed 97.5%, brake 75%, scurve 82.5%, power 95%).
+
+On the new band (−7° to +12°), 40 reps:
+
+| | pass | crash | landing error | in band |
+|---|---|---|---|---|
+| net 6.1M | 57.5% | 2.5% | −0.8 ± 8.4° | 76% |
+| coach | 92.5% | 7.5% | +2.4 ± 2.8° | 100% |
+
+The bias is gone; the spread is the problem.
+
+**p49-air2** (seed 10, 8 h) starts from air1 at 6.14M with nose-down misses costing 2× (`land_down=2`). It also gets 3× the jump pads (`pad_w=jump:3`, a new option), because air steps are a small share of practice.

@@ -57,7 +57,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0, pad_w="")
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -72,6 +72,7 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # Air (jump pad, skill "air"): the order theta* while airborne, the air coach on airborne steps (own 2) and a
 # touchdown penalty w_land * (pitch - theta*)^2, times land_down when nose-down (owner: "better to land nose up
 # than nose down").
+# pad_w: extra practice on a skill pad, e.g. "jump:3" (each of its seeds listed that many times).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -216,7 +217,8 @@ def _worker(conn, seed, n, cfg):
     rng = np.random.default_rng(seed)
     courses = list(rng.permutation(dp.TRAIN_DRILLS))
     if cfg["skills"]:    # skill pads (train reps 100-999; the exam uses 0-39) interleaved with drill pads
-        pads = [sk.seed_of(k, r) for k in sk.PADS for r in range(100, 1000)]
+        pw = {k: int(v) for k, v in (x.split(":") for x in cfg["pad_w"].split(",") if x)}
+        pads = [sk.seed_of(k, r) for k in sk.PADS for r in range(100, 1000) for _ in range(pw.get(k, 1))]
         pads = list(rng.permutation(pads))[:len(courses)]
         courses = [x for pair in zip(courses, pads) for x in pair]
     trouble = [None] * n

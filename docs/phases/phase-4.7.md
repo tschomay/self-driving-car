@@ -1110,3 +1110,9 @@ So the sim's air yaw (about 11° in 0.4 s, with about 2° of roll per degree of 
 Taken: kp 6, kd 2. On 40 reps it passes 92.5%, and its 3 failures are running off the lane after a good landing. The air coach teaches every airborne step (own 2). At touchdown the reward gets −10·(pitch − θ\*)².
 
 **p49-air1** (seed 9, 8 h) starts from skills8 at 3.69M with the skills8 settings plus the jump pad. At step 0: air 0%, everything else as before.
+
+#### air1 at 3M
+
+40-rep eval: air 45% (0% at the start). The other skills held: speed 95%, brake 75%, scurve 85%, power 95%, the other recoveries 92–100%.
+
+Air detail (40 reps): no crashes. 69% of landings are within 10°, error −4.2 ± 9.5° (nose low). The scripted coach scores +2.4 ± 2.6°.

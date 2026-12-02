@@ -163,22 +163,26 @@ def load_net(net, sd_or_path):
     return net
 
 
-OBS_PITCH, OBS_GYRO_Y = 76, 4   # the attitude filter's pitch (/0.5) and the gyro's pitch axis (/5) in the car's obs
+OBS_PITCH, OBS_GYRO_Y, OBS_GYRO_Z = 76, 4, 5   # attitude filter pitch (/0.5), gyro pitch and yaw axes (/5) in the obs
+AIR_KY, AIR_KR = 8.0, 1.0   # air yaw: steer toward the track's heading (owner: "Probably track"); sweep 2026-12-02
 
 
 def sensed_pitch(car, s):
     """s with the pitch and pitch rate as the car's own sensors give them (attitude filter, gyro)."""
     o = car.obs()
-    return dict(s, pitch=float(o[OBS_PITCH]) * 0.5, pitch_rate=-float(o[OBS_GYRO_Y]) * 5.0)
+    return dict(s, pitch=float(o[OBS_PITCH]) * 0.5, pitch_rate=-float(o[OBS_GYRO_Y]) * 5.0,
+                yaw_rate=float(o[OBS_GYRO_Z]) * 5.0)
 
 
 def air_control(car, th, s):
-    """The air coach (Phase 4.5's ExpertDriver): wheels straight; throttle about the one at takeoff, more to lift
-    the nose, less (or brake) to drop it, toward theta*."""
+    """The air coach (Phase 4.5's ExpertDriver): throttle about the one at takeoff, more to lift the nose, less (or
+    brake) to drop it, toward theta*; steering turns the body toward the track's heading (yaw vs the track)."""
     if getattr(car, "_u0", None) is None:
         car._u0 = float(car.last_act[1])
     thr = car._u0 + AIR_KP * (th - s["pitch"]) - AIR_KD * s["pitch_rate"]
-    return np.array([0.0, np.clip(thr, -1, 1)], np.float32)
+    # yaw: steered spinning wheels turn the body (with throttle on); straighten to the track's heading
+    steer = AIR_KY * s["yaw"] + AIR_KR * s["yaw_rate"] if AIR_KY else 0.0
+    return np.array([np.clip(steer, -1, 1), np.clip(thr, -1, 1)], np.float32)
 
 
 def follow(car, vs, k, s):

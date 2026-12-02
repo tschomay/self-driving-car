@@ -28,7 +28,10 @@ Each skill: a pad, orders (speed v*, path curvature k*, as the drill layer takes
             speed into each kicker; in the air the order theta* is the slope where the car will land (owner: "generally
             you want to match whatever angle ground you're landing on")
             pass: every landing (0.15 s or more in the air) within 10 deg of the ground's slope, no crash
-  Not examined yet (no order for them): intentional slides, yaw in the air.
+  skew      jump pad, the air orders; at one takeoff the body is turned 10-20 deg about the vertical (owner: "If you take
+            off at an angle, you can often straighten out in the air with steering and throttle/brake")
+            pass: at that landing |yaw vs the track| <= 10 deg and the pitch within the air band, no crash
+  Not examined yet (no order for them): intentional slides.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ import argparse
 import json
 from multiprocessing import Pool
 
+import mujoco
 import numpy as np
 import torch
 
@@ -49,12 +53,13 @@ from sdc.phase47 import lower as lo
 
 SKILL0 = 920_000
 PADS = ("oval", "circle", "weave", "jump")
-SKILLS = ("speed", "brake", "circle", "scurve", "shove", "yawkick", "fishtail", "patch", "push", "power", "lift", "roll", "air")
+SKILLS = ("speed", "brake", "circle", "scurve", "shove", "yawkick", "fishtail", "patch", "push", "power", "lift", "roll", "air", "skew")
 PAD_OF = dict(speed="oval", brake="oval", circle="circle", scurve="weave", shove="oval", yawkick="oval",
-              fishtail="oval", patch="circle", push="circle", power="circle", lift="circle", roll="circle", air="jump")
+              fishtail="oval", patch="circle", push="circle", power="circle", lift="circle", roll="circle", air="jump", skew="jump")
 AIR_DOWN, AIR_UP = 7.0, 12.0   # air exam band, deg against the ground at touchdown
 TROUBLE_ON = dict(shove="oval", yawkick="oval", fishtail="oval", patch="circle", push="circle", power="circle",
-                  lift="circle", roll="circle")
+                  lift="circle", roll="circle", skew="jump")
+AIR_YAW = 10.0   # skew exam: |yaw vs the track| at landing, deg
 
 
 # ---- pads ------------------------------------------------------------------------------------------------------
@@ -156,6 +161,8 @@ class Trouble:
     def due(self, c, s):
         if self.start is not None:
             return False
+        if self.kind == "skew":   # the moment the car leaves a kicker
+            return bool(c.airborne)
         if c.t * 0.02 < self.t0 or s["v_fwd"] < 3.0:
             return False
         return _straight_ahead(c.course, s["x"]) if TROUBLE_ON[self.kind] == "oval" else True
@@ -163,12 +170,19 @@ class Trouble:
     def begin(self, c):
         r, k = self.rng, self.kind
         self.start = c.t
-        dur = dict(shove=1, yawkick=1, fishtail=50, patch=75, push=50, power=8, lift=15, roll=1)[k]
+        dur = dict(shove=1, yawkick=1, fishtail=50, patch=75, push=50, power=8, lift=15, roll=1, skew=1)[k]
         self.end = c.t + dur
         side = r.choice([-1.0, 1.0])
         R = c.d.xmat[1].reshape(3, 3)
         if k == "shove":
             c.d.qvel[:3] += side * r.uniform(1.5, 2.5) * R[:, 1]
+        elif k == "skew":   # took off at an angle: the body turned 10-20 deg about the vertical, the velocity kept
+            d = np.deg2rad(r.uniform(10.0, 20.0)) * side
+            q = c.d.qpos[3:7].copy()
+            w2, x2, y2, z2 = q
+            w1, z1 = np.cos(d / 2), np.sin(d / 2)
+            c.d.qpos[3:7] = [w1 * w2 - z1 * z2, w1 * x2 - z1 * y2, w1 * y2 + z1 * x2, w1 * z2 + z1 * w2]
+            mujoco.mj_forward(c.m, c.d)
         elif k == "yawkick":
             c.d.qvel[5] += side * r.uniform(2.0, 4.0)
         elif k == "roll":
@@ -223,7 +237,7 @@ def _orders_for(skill, course, rng):
         return np.full(len(course.kappa), np.sqrt(al * R)), dict(R=R, a_lat=al)
     if skill == "scurve":
         return lo._plan(course, 3.0, 3.0, 8.0), {}
-    if skill == "air":   # each jump's design speed from 6 m before its kicker to its end
+    if skill in ("air", "skew"):   # each jump's design speed from 6 m before its kicker to its end
         v = lo._plan(course, 3.0, 3.0, 8.0)
         xs = np.arange(len(v)) * course.ds
         for j in course.jumps:
@@ -255,7 +269,8 @@ def rep(skill, k, net_path):
         lo.load_net(net, net_path)
         h, started = net.init_memory(1), torch.ones(1)
     trouble = Trouble(skill, rng) if skill in TROUBLE_ON else None
-    T = dict(speed=900, brake=900, circle=600, scurve=1000, air=1000).get(skill, 750)
+    T = dict(speed=900, brake=900, circle=600, scurve=1000, air=1000, skew=1000).get(skill, 750)
+    skew_land = None
     lands, air_t = [], 0
     ev, er, off, stop_x = [], [], [], None
     rec_t, ok_run, after_end, stopped = None, 0, None, 0
@@ -286,6 +301,8 @@ def rep(skill, k, net_path):
         if was_air and not c.airborne:
             if air_t >= 8:   # 0.16 s or more in the air
                 lands.append(float(np.rad2deg(s["pitch"] - np.arctan(c.course.slope(s["x"])))))
+                if trouble is not None and trouble.kind == "skew" and trouble.start is not None and skew_land is None:
+                    skew_land = (float(np.rad2deg(s["yaw"])), lands[-1])
             air_t = 0
         e_v = s["v_fwd"] - vs
         e_r = float(c.d.qvel[5]) - s["v_fwd"] * kk
@@ -329,6 +346,10 @@ def rep(skill, k, net_path):
     elif skill == "circle":
         out["score"] = float(np.mean(off)) if off else float("nan")
         out["pass"] = bool(off) and out["score"] <= 0.3 and not crash
+    elif skill == "skew":
+        out["score"] = abs(skew_land[0]) if skew_land else float("nan")
+        out["pass"] = (skew_land is not None and abs(skew_land[0]) <= AIR_YAW
+                       and -AIR_DOWN <= skew_land[1] <= AIR_UP and not crash)
     elif skill == "air":
         out["score"] = float(np.max(np.abs(lands))) if lands else float("nan")
         out["landings"] = [round(v, 1) for v in lands]

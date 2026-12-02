@@ -1266,3 +1266,31 @@ Brake detail (40 reps): no crashes. Stop errors have a median of 0.38 m. The 11 
 Owner, 2026-12-02, on what to straighten to in the air: "Probably track but it could be either or somewhere in between"
 
 Read: the yaw order ψ\* is a heading at landing, measured against the track there. The default is 0 (straight down the track). The racing layer may later give anything from the track direction to the direction of travel.
+
+### Air control: yaw
+
+**Can the car straighten itself in the air?** A scripted test (scratch script airyaw2.py): at the first airborne step the body is turned 10-20° about the vertical, with the velocity kept. The pitch coach drives, and steering in the air is ky·yaw + kr·yaw rate (yaw against the track). 20 reps, about 40 landings each:
+
+| ky, kr | \|skew\| | \|yaw at landing\| | kept |
+|---|---|---|---|
+| 0 (wheels straight) | 15.0° | 13.7° | 0.99 |
+| 4, 0.5 | 14.2° | 6.9° | 0.61 |
+| 6, 0.5 | 14.7° | 6.8° | 0.52 |
+| 8, 1.0 | 14.8° | 5.6° | 0.43 |
+| 12, 1.0 | 14.8° | 6.3° | 0.44 |
+
+The opposite steering sign makes it worse (19-28°). About 9° of the skew comes out, as the owner's "maybe 10-20 deg on a big jump". Taken: ky 8, kr 1. The air coach now steers in the air toward the track's heading, using the gyro's yaw axis (obs 5) for the rate.
+
+- **Trouble `skew`:** at a takeoff on the jump pad, the body is turned 10-20° (velocity kept).
+- **Exam `skew`:** at that landing, \|yaw against the track\| ≤ 10° (`AIR_YAW`), the pitch within the air band, and no crash.
+
+FollowOrders, 40 reps:
+
+| Coach | skew pass | air pass |
+|---|---|---|
+| with the yaw coach | 67.5% | 95% |
+| wheels straight | 10% | 92.5% |
+
+With the yaw coach, 85% of landings are within 10° of yaw. Some skews on small jumps cannot be undone in the time available.
+
+**p49-air5** (seed 13, 8 h) starts from air4 at 6.64M with the yaw coach and skew troubles (trouble_w power:3, skew:6). Other settings as air4. At step 0: air 82.5%, skew 5%.

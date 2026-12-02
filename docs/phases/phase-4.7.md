@@ -1116,3 +1116,7 @@ Taken: kp 6, kd 2. On 40 reps it passes 92.5%, and its 3 failures are running of
 40-rep eval: air 45% (0% at the start). The other skills held: speed 95%, brake 75%, scurve 85%, power 95%, the other recoveries 92–100%.
 
 Air detail (40 reps): no crashes. 69% of landings are within 10°, error −4.2 ± 9.5° (nose low). The scripted coach scores +2.4 ± 2.6°.
+
+Owner, 2026-12-02, on takeoff and landing: "Nothing on take off. Best to keep steady throttle. Also no rush to get to the right angle. It's generally pretty smooth in the air. I would say it's better to land nose up than nose down."
+
+Read: the coach already holds the takeoff throttle as its reference, and kd 2 keeps it smooth. Nose-up is the safer miss. The coach lands +2.4° on average, but the net misses nose-low (−4.2°). Planned for the next restart: a landing penalty twice as heavy for nose-down errors.

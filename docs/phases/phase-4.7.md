@@ -1323,3 +1323,17 @@ air5 was stopped. **p49-air6** (seed 14, 8 h) starts from air4 at 6.64M with the
 Skew detail (40 reps): 20% crash, median landing yaw 9.0°, 53% within 10°, 0% low-grip pass. The coach's reference is 52.5% pass, 17.5% crash, median 4.2°.
 
 Brake has slid from 98% (p49-skills 6.1M) to 75% and now 55%. With jump:3 the oval pad (speed and brake) is 1/6 of skill practice, where it was 1/3. A container restart stopped air6 at 3.19M. **p49-air7** (seed 15, 8 h) continues from there, with the oval and weave pads weighted back up: `pad_w=jump:3,oval:2,weave:2`.
+
+#### air7 at 3M
+
+40-rep eval: brake 70%, scurve 57.5%, air 95%, skew 45%, power 95%. Others 92.5–100%.
+
+120-rep check on the noisy ones:
+
+| Skill | Pass | Crash | Median score | Low-grip pass |
+|---|---|---|---|---|
+| brake | 70.8% | 0% | 0.36 | 72.7% |
+| scurve | 65.8% | 0% | 0.17 | 72.2% |
+| skew | 51.7% | 16.7% | 8.3° | 26.2% |
+
+Brake is up from 55% (air6 at 3M), still well short of 98%. Skew matches the coach's 52.5% / 17.5% crash, though its median landing yaw (8.3°) is wider than the coach's 4.2°. Low-grip skew passes for the first time (26%, was 0%).

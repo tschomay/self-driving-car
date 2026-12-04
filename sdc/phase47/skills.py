@@ -38,6 +38,7 @@ Each skill: a pad, orders (speed v*, path curvature k*, as the drill layer takes
 from __future__ import annotations
 
 import argparse
+import os
 import json
 from multiprocessing import Pool
 
@@ -281,6 +282,9 @@ def rep(skill, k, net_path):
                 a = np.tanh(net.actor(a_in).numpy()[0])
             started = torch.zeros(1)
         else:
+            if os.environ.get("SDC_HONEST"):
+                w = c.d.qvel[c.spin_dof] * c.wheel_r
+                s = dict(s, v_fwd=float(min(w[:2].mean(), w[2:].mean())))
             a = lo.follow(c, vs, kk, s)
         if trouble is not None:
             if trouble.due(c, s):

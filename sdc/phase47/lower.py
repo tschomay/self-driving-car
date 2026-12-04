@@ -57,7 +57,7 @@ from sdc.phase47.train_residual import REAL, env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.99, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=10.0, w_v=0.03, w_r=0.3, alive=0.1, drill_s=30.0,
-           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0, pad_w="", coach_raw=0)
+           skills=0, trouble_p=0.5, init="", track=1, coach=0.0, trouble_w="", coach_lift=0, coach_power=1.0, coach_honest=0, w_land=10.0, land_down=2.0, pad_w="", coach_raw=0, coach_brake=0)
 # skills=1 (owner, 2026-11-30: skills first, each with its own goal; "include dynamics and ask for a recovery"):
 # half the cars on skill pads (sdc/phase47/skills.py: oval, circle, weave) with a skill's orders (hold a speed, stop at
 # a cone, a circle, S-curves), half on the drill pads; trouble_p of episodes get one of the exam's mid-drive troubles.
@@ -76,6 +76,8 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 # coach_raw: the coach loss before the actor's tanh, toward atanh of the coach's action clipped to +-0.95. In tanh
 # space a target at the clip (the air coach's full throttle) loses its gradient as the net nears it (air3: 0.9).
 # pad_w: extra practice on a skill pad, e.g. "jump:3" (each of its seeds listed that many times).
+# coach_brake: on the oval brake drill, the coach teaches the stop (own 2) while the order is below the speed
+# (the net overshot the cone by a median 0.4 m with RL alone; the wheel-speed coach passes 93%).
 # trouble_w: extra practice for weak troubles, e.g. "power:3" (weights over the kinds, default 1 each).
 # resume.pt (net and critic) to continue from, skipping the copy. Scores: the skill exam and the drill exam (track=0
 # drops the track test).
@@ -249,11 +251,13 @@ def _worker(conn, seed, n, cfg):
         base[i] = c.reset(x0=float(rng.uniform(-0.3, 0.3)))
         ords[i].reset(c, rng)
         trouble[i] = None
+        c._skill = None
         if cfg["skills"]:
             if c.course.seed >= sk.SKILL0:
                 kind = sk.PADS[(c.course.seed - sk.SKILL0) // 1000]
                 skill = dict(oval=rng.choice(["speed", "brake"]), circle="circle", weave="scurve", jump="air")[kind]
                 ords[i].v = sk._orders_for(skill, c.course, rng)[0]
+                c._skill = skill
             if rng.random() < cfg["trouble_p"]:
                 kinds = list(sk.TROUBLE_ON)
                 w = np.array([tw.get(k, 1.0) for k in kinds])
@@ -316,6 +320,9 @@ def _worker(conn, seed, n, cfg):
             was_air, th = c.airborne, getattr(c, "th_order", 0.0)
             if was_air and own[i] == 1:
                 own[i] = 2              # the air coach (air_control) teaches the air
+            if (cfg["coach_brake"] and c._skill == "brake" and own[i] == 1
+                    and (vs < cur[i][2]["v_fwd"] - 0.2 or vs < 0.05)):
+                own[i] = 2              # the coach teaches the stop at the cone (owner, 2026-12-04)
             _, te, tr, reason = c.step(a, 0.0, b.max_steps, 0.0, 0.0)
             base[i] = c.obs()
             r, ev, er = step_reward(c, vs, k, cfg)

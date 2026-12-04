@@ -1387,3 +1387,15 @@ The same fix will not work for S-curves: the wheel-speed coach passes only 10% t
 | skew | 46.7% | 47.5% (17.5% crash, median yaw 8.1°) |
 
 Brake holds. S-curves climb slowly, below 80%. **p49-air9** (seed 17, 8 h) continues from air8 at its last update with the weave pad doubled again: `pad_w=jump:3,oval:2,weave:4`.
+
+#### air9 at 3M
+
+40-rep eval: brake 87.5%, scurve 57.5%, air 87.5%, skew 47.5%. Others 90–100%.
+
+| Skill (120 reps) | air8 6M | air9 3M |
+|---|---|---|
+| brake | 95.0% | 89.2% |
+| scurve | 71.7% | 65.0% |
+| air | — | 90.0% (5.8% crash) |
+
+More weave practice did not help S-curves. The yaw-rate error spread is the same (p10 / p50 / p90: 0.13 / 0.17 / 0.28 rad/s at air8 6M, 0.14 / 0.18 / 0.29 at air9 3M). Failures grow with grip (120 reps by friction): 86% pass below 0.6, 70% at 0.6–0.9, 62% at 0.9–1.2, 29% above 1.2. On high grip the planner's speeds are higher and the bends come faster.

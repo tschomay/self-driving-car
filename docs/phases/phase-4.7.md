@@ -1403,3 +1403,23 @@ More weave practice did not help S-curves. The yaw-rate error spread is the same
 Owner on what limits a real truggy through an S-bend on high grip: "Depending how tight the s is, it's Probably my reaction time and precision. The car can go faster than I can. But the truggy is pretty heavy so I do expect momentum to become as issue at some point and it'll slide until it hits a bump and flips. Not really sure though; that's probably higher than realistic grip"
 
 The race gate draws grip 0.55–1.25, so friction above 1.2 is the top edge of the range. The pass line (yaw-rate error RMS ≤ 0.2 rad/s) is the same at every speed, so it is stricter on high grip, where the planner's speeds and yaw rates are higher. By the owner's account the limit there is the driver's precision, which here is the net's.
+
+Owner's choice (2026-12-04), from the options offered: "Move on, track S": keep S-curves as a watched skill and move to combining skills on drill pads with jumps, then the racing layer. On the S-curve pass line: "In reality I would allow down to something I could do, which the car might learn in race training"
+
+The lower layer for what follows is air8 at 6.09M (brake 95%, scurve 72%, skew 47.5%, air 95% on 40 reps). air9 was stopped. The intentional-slide order (β*) from the skill plan is not done; it is noted here to come back to if the racer needs it.
+
+### Combine: the racing layer on drill pads with jumps (`runs/p49-combine`, `sdc/phase47/upper.py --set pads=1`)
+
+- **Pads:** the dog bone and four cone pads (`drillpad.py`) with jumps: one on each dog-bone straight, one on the four-cone straightaway, the race loops' kinds and sizes (`drillpad.add_jumps`, shared with the skill jump pad). Training on 2000 seeds (`TRAIN_JUMP`); the exam is 20 fixed pads × 3 starts, gate range, scored by the race formula (20 × median lap + 20 × crash rate × 7 s).
+- **Upper (racing layer):** sensors only, its own GRU memory; on the ground it gives the speed and turn orders. In the air the lower layer flies itself on its θ* order (the ground's slope at the landing); the upper's output is ignored there.
+- **Lower:** air8 at 6.09M, frozen.
+- **Learning:** PPO from the start (no copy phase), reward as E7 (progress, crash −200, finish +50). The teacher fades: its ground orders as a copy loss beside PPO, weight 1 falling to 0 by 6M steps.
+
+References on the 20 exam pads (60 runs):
+
+| Driver | Finished | Median lap | Race |
+|---|---|---|---|
+| Teacher (truggy3, noisy as in the race gate) | 58 | 17.39 s | 352.5 s |
+| Lower (air8 6M) on the teacher's orders | 59 | 17.34 s | 349.1 s |
+
+The skill layer already matches the teacher on the teacher's own orders. The racing layer has to find better orders than the teacher's.

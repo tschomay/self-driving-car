@@ -109,7 +109,9 @@ def priv_obs(car):
         o += [np.clip(d / 20, -0.5, 3), np.clip((d + j.lip - j.start) / 20, -1, 3),
               np.clip((d + j.land_start - j.start) / 20, -1, 3), j.design_speed / 10]
         o += [float(j.kind == k) for k in KINDS] + [j.height]
-    if SURF:   # worn track: the groove's grip under each tyre, where the race line is ahead, the track state
+    if SURF and car.surface is None:   # a flat drill pad: even grip, the line on the centre, a fresh track
+        o += [0.0] * 4 + list(np.full(len(LINE_AHEAD), st["y"])) + [0.0]
+    elif SURF:   # worn track: the groove's grip under each tyre, where the race line is ahead, the track state
         sf = car.surface
         xy = car.d.xpos[car._wheel_bodies]
         o += list((sf.grip_at(xy[:, 0], xy[:, 1]) - 1.0) * 5)

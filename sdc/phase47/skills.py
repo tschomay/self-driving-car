@@ -108,21 +108,9 @@ def make(seed):
         z = np.zeros(n)
         jumps = []
         if kind == "jump":   # one jump on each straight, 10 m run-up, at least 4 m flat after
-            x = np.arange(n) * lp.DS
-            ok = True
-            for a, k in sorted(lp._runs(np.abs(kappa) < lp.STRAIGHT), key=lambda r: -r[1])[:2]:
-                s0, s1 = a * lp.DS, (a + k) * lp.DS
-                if a + k > n:                     # the straight that holds the line wraps past the end
-                    s0, s1 = s0 - n * lp.DS, s1 - n * lp.DS
-                pos = s0 + 10.0 + rng.uniform(0, max(s1 - 4.0 - s0 - 10.0 - 12.0, 0.0))
-                j = crs.build_jump(rng, x, z, pos, lp.KINDS)
-                if j.end > s1 - 3.0 or j.end > n * lp.DS - 6.0:
-                    ok = False
-                    break
-                jumps.append(j)
-            if not ok or len(jumps) < 2:
+            jumps = dp.add_jumps(rng, kappa, z, 2)
+            if jumps is None:
                 continue
-            jumps.sort(key=lambda j: j.start)
         return lp.LoopCourse(seed=seed, center=center, heading=heading, kappa=kappa, length=n * lp.DS,
                              profile=z, rough=np.zeros(n), bank=np.zeros(n), jumps=jumps, whoops=(0.0, 0.0))
     raise RuntimeError(f"no skill pad for seed {seed}")

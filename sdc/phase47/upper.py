@@ -37,6 +37,7 @@ from sdc.phase1 import my_ppo as owner
 from sdc.phase4 import my_gru
 from sdc.phase4 import train_rnn as trr
 from sdc.phase46 import common as cm
+from sdc.phase47 import drillpad as dp
 from sdc.phase47 import e2_prep
 from sdc.phase47 import lower as lo
 from sdc.phase47 import racer as rc
@@ -44,7 +45,14 @@ from sdc.phase47.train_residual import env_kw
 
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.995, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
-           eval_every=3_000_000, crash_pen=200.0, finish_bonus=50.0, lower="runs/p49-lower/ckpt/15237120.pt")
+           eval_every=3_000_000, crash_pen=200.0, finish_bonus=50.0, lower="runs/p49-lower/ckpt/15237120.pt",
+           pads=0, coach_w=0.0, coach_fade=6_000_000)
+# Combine stage (owner, 2026-12-04: "Move on" to putting the skills together on drill pads with jumps, then racing):
+# pads=1: train on the dog bone and four cone pads with jumps (drillpad.TRAIN_JUMP), scored on the 20 exam pads
+#   (EVAL_JUMP, 3 starts, gate range) against the teacher there; the lower layer flies the air itself on its theta*
+#   order (the ground's slope at the landing), the upper's output is ignored while airborne.
+# coach_w: a fading teacher (no copy phase, bc_steps=0): the teacher's ground orders as a copy loss beside PPO, weight
+#   coach_w, falling linearly to 0 by coach_fade steps.
 K_SCALE, V_MID = lo.K_MAX, 6.0
 LOWER_OBS = 80 + lo.N_ORD
 
@@ -68,8 +76,8 @@ def load_lower(path):
 class Lower:
     """The frozen lower layer for n cars: upper outputs -> the car's controls (raw upper outputs in the air)."""
 
-    def __init__(self, net, n):
-        self.net, self.h, self.started = net, net.init_memory(n), torch.ones(n)
+    def __init__(self, net, n, air=False):
+        self.net, self.h, self.started, self.air = net, net.init_memory(n), torch.ones(n), air
 
     def reset(self, i):
         self.started[i] = 1.0
@@ -78,13 +86,15 @@ class Lower:
         x = []
         for i, c in enumerate(cars):
             vs, k = to_orders(ups[i])
+            if self.air:
+                c.th_order = lo.landing_slope(c.course, c.state())[0] if c.airborne else 0.0
             x.append(np.concatenate([base[i], lo.order_feats(vs, k, getattr(c, 'th_order', 0.0))]))
         with torch.no_grad():
             a_in, _, self.h = self.net.step(lo._t(np.stack(x)), self.h, self.started)
             acts = np.tanh(self.net.actor(a_in).numpy())
         self.started = torch.zeros(len(cars))
         for i, c in enumerate(cars):
-            if c.airborne:
+            if c.airborne and not self.air:
                 acts[i] = np.clip(ups[i], -1, 1)
         return acts.astype(np.float32)
 
@@ -96,10 +106,12 @@ class Coach:
         self.o = lo.Orders(race=True)
         self.seed = None
 
-    def __call__(self, c):
+    def __call__(self, c, air=False):
         if self.seed != (c.course.seed, id(c)) or c.t == 0:
             self.o.reset(c, None)
             self.seed = (c.course.seed, id(c))
+        if c.airborne and air:
+            return np.full(2, np.nan, np.float32)      # the lower flies; nothing to copy
         if c.airborne:
             return self.o.teacher.act(c)
         self.o.teacher._u0[id(c)] = None
@@ -112,8 +124,10 @@ class Coach:
 def _worker(conn, seed, n, courses, cfg):
     torch.set_num_threads(1)
     rng = np.random.default_rng(seed)
-    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)), **env_kw(val=False))
-    low = Lower(load_lower(cfg["lower"]), n)
+    if cfg["pads"]:
+        dp.install()
+    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)), **_env(cfg, False))
+    low = Lower(load_lower(cfg["lower"]), n, air=bool(cfg["pads"]))
     coach = [Coach() for _ in range(n)]
     base = [None] * n
 
@@ -125,7 +139,7 @@ def _worker(conn, seed, n, courses, cfg):
         reset(i, c)
 
     def out():
-        return (np.stack(base), np.stack([rc.priv_obs(c) for c in b.cars]), np.stack([coach[i](c) for i, c in enumerate(b.cars)]))
+        return (np.stack(base), np.stack([rc.priv_obs(c) for c in b.cars]), np.stack([coach[i](c, bool(cfg["pads"])) for i, c in enumerate(b.cars)]))
 
     while True:
         cmd, ups = conn.recv()
@@ -194,13 +208,13 @@ class Vec:
 class Racer:
     """policy(batch) for driver.run: upper (greedy) -> frozen lower."""
 
-    def __init__(self, upper, lower):
-        self.up, self.lnet = upper, lower
+    def __init__(self, upper, lower, air=False):
+        self.up, self.lnet, self.air = upper, lower, air
         self.n = None
 
     def __call__(self, b):
         if self.n != b.n:
-            self.n, self.h, self.started, self.low = b.n, self.up.init_memory(b.n), torch.ones(b.n), Lower(self.lnet, b.n)
+            self.n, self.h, self.started, self.low = b.n, self.up.init_memory(b.n), torch.ones(b.n), Lower(self.lnet, b.n, self.air)
         base = b.obs()
         for i, c in enumerate(b.cars):
             if c.t == 0:
@@ -212,11 +226,32 @@ class Racer:
         return self.low(b.cars, base, np.tanh(mu.numpy()))
 
 
-def _make(path, obs_dim, lower):
+def _make(path, obs_dim, lower, air=False):
     torch.set_num_threads(1)
     up = trr.RecurrentActorCritic(obs_dim=obs_dim)
     up.load_state_dict(torch.load(path))
-    return Racer(up, load_lower(lower))
+    return Racer(up, load_lower(lower), air)
+
+
+def _env(cfg, val):
+    """The track (truggy3, worn surface) or, with pads=1, the drill pad's car (truggy3 without the surface)."""
+    if not cfg["pads"]:
+        return env_kw(val=val)
+    return dict(lo.drill_env(val), max_steps=int(90.0 / lo.cr.DT))
+
+
+def _make_teacher(seed):
+    import os
+    return rc.Noisy(rc.LoopExpert(**rc.TEACHER), seed * 1000 + os.getpid())
+
+
+def pad_test(path, obs_dim, lower, procs=3):
+    """The 20 exam pads with jumps, 3 starts, gate range: race time by the race formula (20 laps), as on the track."""
+    dp.install()
+    make = functools.partial(_make, path, obs_dim, lower, True) if path else functools.partial(_make_teacher, 0)
+    eps = cm.prun(make, dp.EVAL_JUMP, procs=procs, **_env(dict(pads=1), True))
+    race, lap, fin = lo.race_time(eps)
+    return dict(finished=fin, runs=len(eps), lap_s=lap, race_s=race)
 
 
 def track_test(path, obs_dim, lower, procs=3):
@@ -235,8 +270,12 @@ def train(out, seed=0, hours=12.0, **over):
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     t0 = time.perf_counter()
-    courses = [int(c) for c in json.loads(e2_prep.OUT.read_text())["split"]["train"]]
-    obs_dim = je.JumpBatch(1, courses=courses[:1], **env_kw(val=False)).obs_dim
+    if cfg["pads"]:
+        dp.install()
+        courses = list(dp.TRAIN_JUMP)
+    else:
+        courses = [int(c) for c in json.loads(e2_prep.OUT.read_text())["split"]["train"]]
+    obs_dim = je.JumpBatch(1, courses=courses[:1], **_env(cfg, False)).obs_dim
     net = trr.RecurrentActorCritic(obs_dim=obs_dim)
     critic = owner.mlp(rc.OBS_DIM, 1, hidden=(256, 256))
     with torch.no_grad():
@@ -263,8 +302,9 @@ def train(out, seed=0, hours=12.0, **over):
     def evaluate():
         p = out / "ckpt" / f"{steps}.pt"
         torch.save(net.state_dict(), p)
+        test = pad_test if cfg["pads"] else track_test
         log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0),
-                                 track=track_test(p, obs_dim, cfg["lower"], cfg["workers"])))
+                                 track=test(p, obs_dim, cfg["lower"], cfg["workers"])))
         print("eval", log["evals"][-1], flush=True)
 
     vec = Vec(cfg["workers"], cfg["cars"], seed + steps, courses, cfg)
@@ -283,7 +323,7 @@ def train(out, seed=0, hours=12.0, **over):
             save()
         if not bc and opt.param_groups[0]["lr"] != cfg["lr"]:
             opt.param_groups[0]["lr"] = cfg["lr"]
-        beta = min(1.0, steps / (0.5 * cfg["bc_steps"]))
+        beta = min(1.0, steps / (0.5 * cfg["bc_steps"])) if cfg["bc_steps"] else 1.0
         buf = {k: [] for k in ("obs", "act", "logp", "rew", "done", "val", "h", "start", "priv", "exp")}
         with torch.no_grad():
             for _ in range(T):
@@ -348,6 +388,15 @@ def train(out, seed=0, hours=12.0, **over):
                         a = adv[tt, i2]
                         a = (a - a.mean()) / (a.std() + 1e-8)
                         loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1), LP[tt, i2], a, cfg["clip"])   # owner
+                        w = cfg["coach_w"] * max(0.0, 1.0 - steps / cfg["coach_fade"])
+                        if w > 0:   # the fading teacher: its ground orders (air steps carry nan: the lower flies)
+                            ex = EX[cs[:, None] * L + torch.arange(L)[None], ii[:, None]]
+                            ok = ~torch.isnan(ex).any(-1)
+                            if ok.any():
+                                e = torch.tanh(torch.stack(mus, 1))[ok] - ex[ok]
+                                bce = e.pow(2).mean()
+                                bc_err.append(float(bce.detach()))
+                                loss = loss + w * bce
                 opt.zero_grad()
                 loss.backward()
                 # clipped apart: the new critic's errors (a crash is -200) would otherwise take the whole norm and

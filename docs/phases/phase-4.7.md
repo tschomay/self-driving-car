@@ -1361,3 +1361,17 @@ The slide happened during the air4 run, before the pad rebalance. Braking to a s
 Owner's choice (2026-12-04), from the options offered: coach the braking ("Coach braking"), over more RL-only oval practice or a reward change.
 
 The coach on wheel speeds (as the net senses it) brakes as well as the true-speed one: 93% pass, stop error +0.12 / +0.20 / +0.38 m (60 reps). New option `coach_brake=1`: on the oval brake drill, steps where the order is below the speed (or a stop) are coached (own 2). air7 had run to 6.39M when a worker restart stopped it. **p49-air8** (seed 16, 8 h) continues from there with the same settings plus `coach_brake=1`.
+
+#### air8 at 3M
+
+40-rep eval: **brake 90%**, scurve 60%, air 95%, skew 42.5%. Others 90–100%.
+
+| Skill (120 reps) | air7 6M | air8 3M |
+|---|---|---|
+| brake | 71.7% | **94.2%** (low grip 95.5%) |
+| scurve | 54.2% | 69.2% |
+| skew | 54.2% | 46.7% (15% crash) |
+
+Brake stop error is now +0.10 / +0.20 / +0.42 m (p10 / p50 / p90), the coach's own spread. Coaching the stop fixed it.
+
+The same fix will not work for S-curves: the wheel-speed coach passes only 10% there (yaw-rate error median 0.35 rad/s, 60 reps). The net reached 100% early by RL, so S-curve tracking is the net's own skill, and it is slipping as practice moves to the jump pad.

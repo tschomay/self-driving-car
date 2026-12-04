@@ -339,6 +339,7 @@ def rep(skill, k, net_path):
         out["pass"] = bool(ev) and out["score"] <= 0.3 and not crash
     elif skill == "brake":
         out["score"] = abs(stop_x - info["cone"]) if stop_x is not None else float("nan")
+        out["signed"] = float(stop_x - info["cone"]) if stop_x is not None else float("nan")
         out["pass"] = stop_x is not None and out["score"] <= 0.5 and not crash
     elif skill == "circle":
         out["score"] = float(np.mean(off)) if off else float("nan")

@@ -1337,3 +1337,23 @@ Brake has slid from 98% (p49-skills 6.1M) to 75% and now 55%. With jump:3 the ov
 | skew | 51.7% | 16.7% | 8.3° | 26.2% |
 
 Brake is up from 55% (air6 at 3M), still well short of 98%. Skew matches the coach's 52.5% / 17.5% crash, though its median landing yaw (8.3°) is wider than the coach's 4.2°. Low-grip skew passes for the first time (26%, was 0%).
+
+#### air7 at 6M
+
+40-rep eval: brake 70%, scurve 52.5%, air 95%, skew 50%. Others 90–100%.
+
+| Skill (120 reps) | 3M | 6M |
+|---|---|---|
+| brake | 70.8% | 71.7% |
+| scurve | 65.8% | 54.2% |
+| skew | 51.7% (16.7% crash) | 54.2% (15% crash, low grip 36%) |
+
+Brake stopped climbing. The exam now records the signed stop error (stop − cone). Every brake miss is an overshoot (60 reps):
+
+| Driver | Pass | Stop error p10 / p50 / p90 |
+|---|---|---|
+| FollowOrders (coach) | 93% | +0.11 / +0.18 / +0.36 m |
+| air4 6.6M (air6 step 0) | 58% | +0.24 / +0.42 / +0.90 m |
+| air7 6M | 72% | +0.20 / +0.41 / +0.88 m |
+
+The slide happened during the air4 run, before the pad rebalance. Braking to a stop is learned by RL alone (the coach only steps in on trouble and in the air). The net now brakes late, while the coach stops a bit long but within 0.5 m.

@@ -1315,3 +1315,11 @@ The deeper fault was in the trouble. It turned the body at takeoff by teleport, 
 Taken: 4-6 rad/s (`SKEW_KICK`). Without steering, the car lands about 14° off, the owner's "10-20 deg on a big jump", and the yaw coach takes most of it out. The coach's 52.5% is the reference for this exam, not 90%.
 
 air5 was stopped. **p49-air6** (seed 14, 8 h) starts from air4 at 6.64M with the new skew (the yaw coach steers on the true yaw). At step 0: air 82.5%, skew 47.5%.
+
+#### air6 at 3M
+
+40-rep eval: air 95%, skew 47.5%. Brake fell to 55% and scurve to 65%. Others: speed 97.5%, power 95%, other recoveries 87.5–100%.
+
+Skew detail (40 reps): 20% crash, median landing yaw 9.0°, 53% within 10°, 0% low-grip pass. The coach's reference is 52.5% pass, 17.5% crash, median 4.2°.
+
+Brake has slid from 98% (p49-skills 6.1M) to 75% and now 55%. With jump:3 the oval pad (speed and brake) is 1/6 of skill practice, where it was 1/3. A container restart stopped air6 at 3.19M. **p49-air7** (seed 15, 8 h) continues from there, with the oval and weave pads weighted back up: `pad_w=jump:3,oval:2,weave:2`.

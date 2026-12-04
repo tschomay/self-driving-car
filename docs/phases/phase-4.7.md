@@ -1423,3 +1423,7 @@ References on the 20 exam pads (60 runs):
 | Lower (air8 6M) on the teacher's orders | 59 | 17.34 s | 349.1 s |
 
 The skill layer already matches the teacher on the teacher's own orders. The racing layer has to find better orders than the teacher's.
+
+#### combine at 3M
+
+Exam: 23/60 finished, median lap 18.6 s, race 458.3 s (teacher 352.5 s). Training laps finished went 0% (to 1.5M) → 15% (2.7M) → 32% (2.95M); the copy error on the teacher's orders fell 0.30 → 0.09. The teacher's weight is now 0.5.

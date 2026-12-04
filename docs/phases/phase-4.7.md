@@ -1399,3 +1399,7 @@ Brake holds. S-curves climb slowly, below 80%. **p49-air9** (seed 17, 8 h) conti
 | air | — | 90.0% (5.8% crash) |
 
 More weave practice did not help S-curves. The yaw-rate error spread is the same (p10 / p50 / p90: 0.13 / 0.17 / 0.28 rad/s at air8 6M, 0.14 / 0.18 / 0.29 at air9 3M). Failures grow with grip (120 reps by friction): 86% pass below 0.6, 70% at 0.6–0.9, 62% at 0.9–1.2, 29% above 1.2. On high grip the planner's speeds are higher and the bends come faster.
+
+Owner on what limits a real truggy through an S-bend on high grip: "Depending how tight the s is, it's Probably my reaction time and precision. The car can go faster than I can. But the truggy is pretty heavy so I do expect momentum to become as issue at some point and it'll slide until it hits a bump and flips. Not really sure though; that's probably higher than realistic grip"
+
+The race gate draws grip 0.55–1.25, so friction above 1.2 is the top edge of the range. The pass line (yaw-rate error RMS ≤ 0.2 rad/s) is the same at every speed, so it is stricter on high grip, where the planner's speeds and yaw rates are higher. By the owner's account the limit there is the driver's precision, which here is the net's.

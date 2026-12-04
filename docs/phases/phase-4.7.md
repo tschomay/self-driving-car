@@ -1357,3 +1357,7 @@ Brake stopped climbing. The exam now records the signed stop error (stop − con
 | air7 6M | 72% | +0.20 / +0.41 / +0.88 m |
 
 The slide happened during the air4 run, before the pad rebalance. Braking to a stop is learned by RL alone (the coach only steps in on trouble and in the air). The net now brakes late, while the coach stops a bit long but within 0.5 m.
+
+Owner's choice (2026-12-04), from the options offered: coach the braking ("Coach braking"), over more RL-only oval practice or a reward change.
+
+The coach on wheel speeds (as the net senses it) brakes as well as the true-speed one: 93% pass, stop error +0.12 / +0.20 / +0.38 m (60 reps). New option `coach_brake=1`: on the oval brake drill, steps where the order is below the speed (or a stop) are coached (own 2). air7 had run to 6.39M when a worker restart stopped it. **p49-air8** (seed 16, 8 h) continues from there with the same settings plus `coach_brake=1`.

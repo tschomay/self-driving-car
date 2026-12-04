@@ -1375,3 +1375,15 @@ The coach on wheel speeds (as the net senses it) brakes as well as the true-spee
 Brake stop error is now +0.10 / +0.20 / +0.42 m (p10 / p50 / p90), the coach's own spread. Coaching the stop fixed it.
 
 The same fix will not work for S-curves: the wheel-speed coach passes only 10% there (yaw-rate error median 0.35 rad/s, 60 reps). The net reached 100% early by RL, so S-curve tracking is the net's own skill, and it is slipping as practice moves to the jump pad.
+
+#### air8 at 6M
+
+40-rep eval: brake 90%, scurve 65%, air 95%, skew 40%. Others 90–100%.
+
+| Skill (120 reps) | air8 3M | air8 6M |
+|---|---|---|
+| brake | 94.2% | 95.0% (low grip 97.7%) |
+| scurve | 69.2% | 71.7% |
+| skew | 46.7% | 47.5% (17.5% crash, median yaw 8.1°) |
+
+Brake holds. S-curves climb slowly, below 80%. **p49-air9** (seed 17, 8 h) continues from air8 at its last update with the weave pad doubled again: `pad_w=jump:3,oval:2,weave:4`.

@@ -1457,3 +1457,6 @@ Training laps finished: 13% at 1.2M, 20% at 2.5M, 28% at 2.9M. Learning, slowly;
 | 6M | 108 | 33.41 s | 707.4 s |
 
 At 6M the racer crashes far less (28% of runs, from 61%) but has slowed down to stay on (lap 33.4 s). Training laps finished: 71%. The usual RL order: first survive, then speed up.
+| 9M | 123 | 34.58 s | 716.8 s |
+
+At 9M the racer finishes as often as the teacher (82%, teacher 81%) but laps 7 s slower (34.6 s, teacher 27.6 s). The reward prices a crash far above the race formula: crash −200 m of progress, about 28 s of driving, where the race formula charges 7 s per crash (and 20 s per second of lap). **p49-track2** (seed 3, 12 h) continues from the track run at its last save with `crash_pen=50`, about 7 s of driving at race speed.

@@ -1475,3 +1475,6 @@ Track2 6M on the 150 runs, how runs end: 83 finished, 64 off the lane, 2 time li
 | 9M | 91 | 30.60 s | 667.1 s |
 
 At 9M no gain: race 667.1 s (6M 659.7 s). Crashes ease a little (39%), lap a little slower. Track RL looks flat at about 660–680 s, 80–100 s behind the teacher. Training laps: 67% finished, 30.4 s.
+| 12M | 103 | 30.92 s | 662.3 s |
+
+At 12M still flat: race 662.3 s, crashes down to 31%, lap 30.9 s. Training laps: 65% finished, 30.6 s.

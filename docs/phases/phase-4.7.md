@@ -1467,3 +1467,6 @@ At 9M the racer finishes as often as the teacher (82%, teacher 81%) but laps 7 s
 | 3M | 106 | 31.89 s | 678.9 s |
 
 At 3M the cheaper crash trades as intended: laps 2.7 s faster, crashes up from 18% to 29%, race 38 s better (678.9 s, teacher 579.5 s). Training laps: 71% finished, 32.3 s.
+| 6M | 83 | 29.86 s | 659.7 s |
+
+At 6M laps are 2 s faster again and crashes up again (45% of runs). Race 659.7 s, 19 s better; teacher 579.5 s. Training laps: 48% finished, 30.5 s.

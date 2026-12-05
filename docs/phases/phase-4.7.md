@@ -1439,3 +1439,11 @@ Exam: **52/60 finished, median lap 16.37 s, race 346.1 s** (teacher 58/60, 17.39
 On the race track, unchanged (the 150 selection runs, gate range, lower flying the air): **40/150 finished, median lap 30.35 s, race 709.7 s** (teacher 579.5 s). 109 runs went off the lane. The pads do not carry over to the track on their own: the owner's prediction for step 1 ("it can learn to do both drills but it won't transfer that to the track") holds for the racing layer too.
 
 Next, as planned (2026-11-30, "the track: RL with the teacher removed, or its weight small"): race the track by RL from the combine run's racing layer, no teacher. New options in `upper.py`: `init` (start from a resume.pt) and `air=1` (the lower flies the air on the track too).
+
+#### combine at 12.2M
+
+Exam: 48/60 finished, median lap 15.72 s, race 342.4 s (teacher 352.5 s). Faster again (1.7 s a lap under the teacher), with 20% crashes. Stopped here.
+
+### Track: the racing layer learns the track by RL (`runs/p49-track`)
+
+From the combine run at 12.2M (upper and critic), no teacher (`coach_w=0`), the lower (air8 6M) flying the air (`air=1`), on the race loops' training split, scored on the 150 selection runs against the teacher's 579.5 s. 12 h.

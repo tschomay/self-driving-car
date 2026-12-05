@@ -153,6 +153,9 @@ export class View {
     const detail = detailNormal(256);
     detail.repeat.set(c.sizeX / 1.3, c.sizeY / 1.3);
     const mat = new THREE.MeshStandardMaterial({ map: ground, normalMap: detail, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.96, metalness: 0 });
+    // low grip reads as damp dirt: darker, a little cooler, with a soft sheen (grip 1.0 and above: unchanged)
+    const wet = THREE.MathUtils.clamp((1.0 - (c.grip ?? 1.0)) / 0.45, 0, 1);
+    if (wet > 0) { mat.color.setRGB(1 - 0.38 * wet, 1 - 0.36 * wet, 1 - 0.3 * wet); mat.roughness = 0.96 - 0.5 * wet; mat.envMapIntensity = 1 + 1.5 * wet; }
     // terrain in chunks, so off-screen parts are culled
     const CH = 48;
     for (let cy = 0; cy < c.ny - 1; cy += CH)
@@ -392,7 +395,7 @@ export class View {
       }
       if (!spot) continue;
       const z = c.height(spot.x, spot.y);
-      cams.push({ s, pos: new THREE.Vector3(spot.x, spot.y, z + 1.5) });
+      cams.push({ s, pos: new THREE.Vector3(spot.x, spot.y, z + 1.75) });   // above its own pole head (never inside it)
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.4, 8).rotateX(Math.PI / 2), poleMat);
       pole.position.set(spot.x, spot.y, z + 0.7); pole.castShadow = true;
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.1), poleMat);
@@ -570,7 +573,7 @@ export class View {
     }
     if (mode === 'TV') this.camLook.lerp(this.tmpV.set(lx, ly, lz), snap ? 1 : k(10));
     cam.position.copy(this.camPos);
-    if (this.shake > 0.001 && mode !== 'Orbit') {               // landing shake
+    if (this.shake > 0.001 && mode !== 'Orbit' && mode !== 'TV') {   // landing shake (a pole-mounted TV camera doesn't shake)
       const a = this.shake, t = this.clock * 40;
       cam.position.x += a * 0.03 * Math.sin(t * 1.1); cam.position.y += a * 0.03 * Math.sin(t * 1.7 + 2); cam.position.z += a * 0.04 * Math.sin(t * 2.3 + 1);
     }

@@ -247,6 +247,7 @@ def main():
     ap.add_argument("--phys-seed", type=int, default=0)
     ap.add_argument("--out", default="runs/race")
     ap.add_argument("--sim", default=None, help="SDC_REAL for drivers without a stored env (the teacher), e.g. truggy2")
+    ap.add_argument("--tag", default=None, help="suffix for the file name, e.g. low: <car>-<loop>-low.json.gz")
     ap.add_argument("--dr", default="keep", help="physics range: keep the car's own (gate), or nominal / train / gate")
     a = ap.parse_args()
     if a.sim:
@@ -260,7 +261,7 @@ def main():
         r = race(a.car, seed, a.phys_seed, a.laps, dr=None if a.dr == "nominal" else a.dr)
         name = a.name or r["car"]
         r["car"] = name
-        _save(r, out / f"{name}-{seed}.json.gz")
+        _save(r, out / f"{name}-{seed}{'-' + a.tag if a.tag else ''}.json.gz")
         print(f"{name} loop {seed}: race {r['race_time']:.1f} s, best lap {r['best_lap']} s, crashes {r['crashes']}, "
               f"{r['n']} frames")
 

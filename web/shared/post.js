@@ -60,6 +60,16 @@ export class Post {
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
     const comp = this.composer = new EffectComposer(renderer, rt);
     comp.addPass(new RenderPass(scene, camera));
+    // guard, straight after the scene: replace NaN/Inf (a razor-sharp glint can overflow half floats) and cap highlights,
+    // so neither bloom nor the replay's depth of field can smear one bright pixel into black blocks or white bands
+    comp.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv);
+          bvec3 bad = bvec3(!(c.r == c.r) || c.r > 6e4, !(c.g == c.g) || c.g > 6e4, !(c.b == c.b) || c.b > 6e4);
+          c.rgb = clamp(mix(c.rgb, vec3(0.0), vec3(bad)), 0.0, 4.0); gl_FragColor = vec4(c.rgb, 1.0); }`,
+    }));
     this.ao = new GTAOPass(scene, camera, size.x, size.y);
     this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
     this.ao.blendIntensity = 0.85;
@@ -67,16 +77,7 @@ export class Post {
     this.dof = new BokehPass(scene, camera, { focus: 6, aperture: 0.004, maxblur: 0.006 });
     this.dof.enabled = false;
     comp.addPass(this.dof);
-    // guard: replace NaN/Inf (a razor-sharp glint can overflow half floats) before bloom spreads it into black blocks
-    comp.addPass(new ShaderPass({
-      uniforms: { tDiffuse: { value: null } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-        void main(){ vec4 c = texture2D(tDiffuse, vUv);
-          bvec3 bad = bvec3(!(c.r == c.r) || c.r > 6e4, !(c.g == c.g) || c.g > 6e4, !(c.b == c.b) || c.b > 6e4);
-          c.rgb = clamp(mix(c.rgb, vec3(0.0), vec3(bad)), 0.0, 50.0); gl_FragColor = vec4(c.rgb, 1.0); }`,
-    }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.32, 0.55, 0.88);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.22, 0.45, 0.92);
     comp.addPass(this.bloom);
     comp.addPass(new OutputPass());
     this.lens = new ShaderPass(LensShader);
@@ -104,7 +105,7 @@ export class Post {
     this.letter += ((replay ? 1 : 0) - this.letter) * Math.min(1, dt * 5);
     const L = this.lens.uniforms;
     L.letterbox.value = this.letter; L.time.value = (L.time.value + dt) % 100;
-    this.dof.enabled = replay && this.level >= 1;
+    this.dof.enabled = replay && this.level >= 2;   // High only: on phones it smeared highlights into bands
     if (this.dof.enabled) { this.dof.uniforms.focus.value = focus; this.dof.uniforms.aperture.value = 0.0035 / Math.max(1, focus * 0.4); }
     this.composer.render(dt);
   }

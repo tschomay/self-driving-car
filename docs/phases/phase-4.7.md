@@ -1427,3 +1427,7 @@ The skill layer already matches the teacher on the teacher's own orders. The rac
 #### combine at 3M
 
 Exam: 23/60 finished, median lap 18.6 s, race 458.3 s (teacher 352.5 s). Training laps finished went 0% (to 1.5M) → 15% (2.7M) → 32% (2.95M); the copy error on the teacher's orders fell 0.30 → 0.09. The teacher's weight is now 0.5.
+
+#### combine at 6M (teacher faded out)
+
+Exam: **51/60 finished, median lap 16.82 s** (teacher 17.39 s), race 357.4 s (teacher 352.5 s). The racing layer laps 0.57 s faster than the teacher but crashes 15% of runs (teacher 3%), which costs it the race. All 9 crashes are off the lane, most 12–17 s into the lap, at grip 0.56–1.23. Two four-cone pads hold 5 of them (910007: 3 starts, 910015: 2). Training laps finished: 66% at 3.9M, 89% at 4.9M, 91% at 5.9M.

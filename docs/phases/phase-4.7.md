@@ -1472,3 +1472,6 @@ At 3M the cheaper crash trades as intended: laps 2.7 s faster, crashes up from 1
 At 6M laps are 2 s faster again and crashes up again (45% of runs). Race 659.7 s, 19 s better; teacher 579.5 s. Training laps: 48% finished, 30.5 s.
 
 Track2 6M on the 150 runs, how runs end: 83 finished, 64 off the lane, 2 time limit, 1 stuck. No flips: the cheaper crash makes it run wide.
+| 9M | 91 | 30.60 s | 667.1 s |
+
+At 9M no gain: race 667.1 s (6M 659.7 s). Crashes ease a little (39%), lap a little slower. Track RL looks flat at about 660–680 s, 80–100 s behind the teacher. Training laps: 67% finished, 30.4 s.

@@ -578,6 +578,348 @@ It wins on mid and high grip and loses on low grip, where it crashes three times
 
 **Worn-track bar** (`truggy3`, teacher, 5 passes): 607/750 finished, 19.1% crashes, 27.64 s lap, **579.5 s**, against 564.7 s on `truggy2`. The worn track costs the teacher mostly in crashes (low grip 31%, mid 16%, high 8%).
 
+Replay session, 20-lap races at nominal physics: E7c's clean laps are 3–4 s faster than the teacher's, but it leaves the lane at the same few corners about once every 2–3 laps (loop 10001: 12 crashes, 10003: 10, 10002: 2; the teacher had none).
+
+Owner, on what tells them to back off before crashing on a slick day: "Other drivers saying "wow it's slick out there". Observations (e.g. the track looks smooth and hard pack or has gravel/mud balls on the surface). A slow practice lap. Or maybe an accidentally fast one where I crash but it doesn't count for anything"
+
+Owner's pick: "Practice lap, free, with memory carried into the race. But we've tried that before. What makes it successful now? Let's also keep the other two on deck - they seem like reasonable hints" (the other two: a noisy track report from other drivers, and a rough look at the surface).
+
+Owner, on practice laps and notes: "I'd even be fine with 10 practice laps if that helps. Racers never hit a track cold. And we make mental notes like "hit the big table a little outside because the lip is better there". We've tried similar memory before, but this only requires jump count, not an actual map."
+
+**Prediction (owner, before the practice-lap test):** "I think it should help. If it hurts high grip then we need to train better to learn the difference"
+
+### E7p — Practice laps with a notebook (`sdc/phase47/practice.py`, `e7.py --set practice=3`)
+
+- **Setup:** each training run is 1–3 practice laps, then the race lap, on the same loop with the same physics. Memory carries through.
+  - **Practice laps are free:** progress reward only. A crash restarts the next lap.
+  - **An input flags practice.**
+  - **Scripted kicks:** every practice lap opens with a 0.5 s full-throttle launch from rest. On straights at 2–8 m/s, 0.3 s kicks follow at least 2 s apart. Kick steps are left out of the policy loss.
+  - **Notebook inputs, from the car's own sensors:** mean launch wheelspin (motor-speed rise minus the integrated accelerometer), median kick wheelspin, kick count. They persist into the race lap.
+  - **Starting point:** E7c (actor and trained coach). New input weights start at zero.
+  - 16 h on 2 workers. Evaluated with 2 practice laps.
+- **Calibration** (E7c driving, 40 train loops): launch wheelspin is 6.5 m/s at grip < 0.75, 4.9 at 0.75–0.9, 3.5 at 0.9–1.05 and 3.4 above (correlation with grip −0.77). Mid-lap kicks are noisy (−0.31): the car is rarely slow on a straight, and slopes fool the accelerometer.
+- 2-pass race estimates (2 practice laps): 538 s at start, 535 at 3M, 533 at 6M, 532 at 9M, 539 at 12M, 536 at 15M, 528 at 18M, 524 at 21.1M, 536 at 24M, 536 at 28M (end). In training the grip probe's error fell from 0.59 to 0.015.
+- **Result, 21.1M checkpoint, 5 passes, 2 practice laps:** 453/750 finished (crash 39.6%), lap 23.56 s, **race 526.6 s**: 16 s ahead of E7c and 38 s ahead of the teacher. Practice laps crash 56% of the time (they are free).
+
+  | Grip | E7c crash / race | E7p crash / race |
+  |---|---|---|
+  | Low (≤ 0.78) | 74% / 587.7 s | 71% / 580.4 s |
+  | Mid | 39% / 532.6 s | 30% / 512.4 s |
+  | High (> 1.02) | 30% / 507.2 s | 15% / 485.8 s |
+
+  Not the predicted pattern: low grip barely moved; the gain is at mid and high grip. E7p also trained 16 h more than E7c, so part of the gain may be training, not practice. The grip probe reads grip well, so the car knows it is slick but doesn't drive differently enough.
+- **Owner, on what to change first on a slick track:** "Probably throttle first, then speed in corners. Typically a slick track just means to be light on the throttle, especially in corners"
+- **Prediction (owner, before measuring where E7p crashes):** "That seems easy to learn so I think the car is doing it right and it isn't enough. We should quantify where crashes are happening and maybe watch the car race a bit. I wouldn't be surprised if it's having a hard time recovering from jumps or something else where it relies on being able to correct rather than drive smoothly."
+- **18M checkpoint, 5 passes, 2 practice laps:** 461/750 finished (crash 38.5%), lap 23.54 s, **race 524.7 s** (low grip 66% / 569.0 s, mid 29% / 512.5 s, high 18% / 491.0 s). The best E7p car. With 10 practice laps (21M) it scores 531.2 s against 526.6 s with 2: it trained on 1–3, and 2 already fill the notebook.
+- **Where it crashes** (`python -m sdc.phase47.practice where` → `runs/p48-where-p48e7p.pkl`, 18M, 2 practice laps; failures per 100 race laps):
+
+  | Place | Teacher low / all | E7c low / all | E7p low / all |
+  |---|---|---|---|
+  | In the air or < 1 s after touchdown | 0.4 / 1.2 | 8.2 / 5.8 | 8.2 / 6.4 |
+  | 1–3 s after touchdown | 9.0 / 5.5 | 31.8 / 15.3 | 34.3 / 14.9 |
+  | Corner | 5.7 / 1.9 | 28.2 / 22.9 | 18.4 / 12.3 |
+  | Other | 4.1 / 2.0 | 5.3 / 3.9 | 8.2 / 6.0 |
+  | **Total** | 19.2 / 10.5 | 73.5 / 48.0 | 69.0 / 39.6 |
+
+  E7p's gain over E7c is corners (22.9 → 12.3); landings didn't move. On low grip, 20% of E7p's landings end in a crash within 3 s (teacher 3%).
+- **What those after-landing crashes are** (low grip, medians): not the teacher's kind. The teacher's are spins on a straight (yaw 96° at the end, 1.9 s after touchdown). E7p's come 2.5 s and 16 m after touchdown, with the car only 14° off the lane direction, at 8.8 m/s, and 93% have a sharp turn (median 0.26 /m) just ahead: it lands, keeps accelerating (throttle 0.66 vs the teacher's 0.51 after touchdown) and runs wide at the next corner. It takes off 0.8 m/s faster than the teacher and lands 0.3 m off centre (teacher 0.1).
+- **Owner, on a slick jump that lands into a tight corner:** "Land and brake right away, lighter on throttle. Generally I let off throttle rather then brake. This is a scenario where I'd brake"
+- **What the cars do there** (touchdowns with a turn sharper than 0.2 /m within 20 m; throttle per 0.25 s after touchdown):
+  - E7p drives the same on low and high grip: throttle 0.77–0.81 for the first second, braking starts about 1.5 s after touchdown, speed peaks at 8.3–8.4 m/s. Crashes 27% of these on low grip, 3% on high.
+  - The teacher is lighter (peak throttle 0.65 low / 0.79 high), peaks at 7.1 m/s, and brakes at about the same time. Crashes 3% low, 1% high.
+  - So E7p reads grip (the probe) but its landing-to-corner driving doesn't use it.
+- **Why it might not have learned:** training draws grip from 0.7–1.1 (`real.RANGES["train"]`); the test draws 0.55–1.25. Grip below 0.7, a third of the low-grip test runs, never happens in training, and a slick landing into a tight corner is rare.
+- **Owner's pick:** "Go with 1" (train with low grip drawn more often, over a drill or a braking reward). **Prediction (owner):** "I think it learns to brake after landing"
+- **E7s** (`runs/p48-e7s`, `e7.py --set slick=1 --set start=runs/p48-e7p/ckpt/18087936.pt`): E7p's 18M car continued on `real.RANGES["slick"]`: the train range, but half the runs draw grip from 0.55–0.8 (56% of runs at ≤ 0.78, against 33% in the test). Starts from the 18M actor with E7p's final coach and grip probe. 12 h, 2 workers.
+- **E7q** (`runs/p48-e7q`): the control. The same start and length on the usual train range, so extra training alone can be told apart from more slick runs.
+- 2-pass race estimates (E7s / E7q): start 531 / 529, 3M 531 / 534, 6M 531 / 534, 9M **519** / 534, 12M 526 / 527, 15M 529 / 527, 18M 527 / 538, end (20.9M / 21.1M) 525 / 532. E7s stayed at 87–99 finished from 6M on; E7q swung 75–90.
+- 5-pass scores (2 practice laps), crash rate and race time by grip:
+
+| Car | Finished | Lap | Race | Low grip | Mid | High |
+|---|---|---|---|---|---|---|
+| E7p 18M (start) | 461/750 | 23.54 s | 524.7 s | 66% / 569.0 s | 29% / 512.5 s | 18% / 491.0 s |
+| E7s 9M | 466/750 | 23.56 s | 524.2 s | 67% / 572.5 s | 27% / 511.3 s | 18% / 488.8 s |
+| E7s end (20.9M) | 417/750 | 23.56 s | 533.4 s | 74% / 586.8 s | 32% / 516.2 s | 27% / 502.2 s |
+| E7q end (21.1M) | 422/750 | 23.48 s | 530.8 s | 71% / 580.6 s | 35% / 519.0 s | 23% / 491.0 s |
+
+- **Result:** drawing low grip more often did not cut low-grip crashes. The best E7s checkpoint is the start car again (524.2 vs 524.7 s, within noise); 12 more hours made both runs worse on every grip, E7s slightly more than the control.
+- **Did it learn to brake after landing?** No. On low-grip landings into a tight corner, E7s 9M uses E7p's throttle (0.75–0.80 for the first second, braking from about 1.5 s, speed peak 8.2 m/s), the same as on high grip. Those landings crash 22% (E7p 27%, teacher 3%). Crashes per 100 low-grip laps after landing (1–3 s): teacher 9.0, E7p 34.3, E7s 32.2.
+- **Low grip in the viewer** (replay session, PR #98): grip chip, damp track, landing-to-crash replays. Low-grip races (grip 0.60): loop 10001 E7c 797.0 s, 43 crashes (25 within 4 s of a landing), teacher 592.1 s, 11 (8); loop 10002 E7c 767.8 s, 32 (10), teacher 718.8 s, 16 (12).
+- **Owner, after watching:** "It's definitely happening in the corners and has nothing to do with landing. It's the same observation - the cast only turns when it says oh shoot I missed that corner. But on low grip it can't make up in time. Also sometimes it gets squirrelly in the straight and doesn't let off the throttle to recover. That's the case where the training you described could help. The teacher knows when it's on low grip and adjusts to it, right? But does it tell the cars that's why it adjusted? Does the car get that connection to say oh I'm going slower because it's slick?"
+- **Does the teacher know the grip?** No. `LoopExpert` (`sdc/phase46/teacher.py`) uses one fixed cornering limit (`A_LAT`) for every grip and is cautious everywhere; it reacts to slides through traction control and yaw-rate damping. The RL coach and the critic see friction; the student never gets told why, only a side task (the grip probe) asks its memory to guess grip.
+- **Owner:** "Earlier we talked about the late corner issue. I think you suggested giving the teacher a racing line or teaching skills then layering on racing. We're still chasing grip, but maybe we should return to those ideas first?"
+- **Prediction (owner, before the drills):** "I think it can learn to do both drills but it won't transfer that to the track."
+- Throttle in sharp turns barely changes with grip for any driver (E7p 0.22 low / 0.21 high; speed 6.6 / 6.8 m/s; teacher 4.6–4.7 m/s at every grip).
+
+### Two layers, step 1: the lower layer on the drill pad (`runs/p49-lower`, `SDC_REAL=truggy3`)
+
+- **Pad** (`sdc/phase47/drillpad.py`): flat loops with the race loops' 3 m lane, random sizes per seed, half driven the other way. Dog bone: two 18–30 m straights, each end a short kink out then a 3.3–5 m turn back round. Four cone: a 22–32 m straightaway, a 3.2–3.8 m hairpin, an S-bend, a short straight and a wider turn back onto the straightaway.
+- **Lower layer** (`sdc/phase47/lower.py`): the sensors-only car's inputs plus two orders, target speed and target path curvature. GRU memory as the students; nothing tells it the grip. Car: truggy3 without the worn surface (rotor and centre diff in). Grip from the training range.
+- **Orders on the pad:** curvature = the curve 0.15 s ahead plus a pull back to the lane centre; speed = a plan from a cornering budget (2–5.5 m/s²), braking (2–4.5 m/s²) and top speed (6–10 m/s) drawn per drill, some beyond the grip.
+- **Reward:** 0.1 − 0.03 × speed error² − 0.3 × yaw-rate error² per step; a crash −10 and the drill ends.
+- **Learning:** copy FollowOrders (the teacher's speed loop and curve feed-forward, tracking the yaw rate, no lane feedback) for 3M steps (DAgger), then PPO with a critic that sees the true state and grip. 12 h, 3 workers × 64 cars.
+- **Scores:** a drill exam (20 fixed pads, gate range) and a track test (the 150 selection runs on truggy3, the teacher's orders, the teacher's air control in the air).
+- **FollowOrders itself:** exam 0 crashes, speed error 1.37 m/s, yaw-rate error 0.38 rad/s. Track test 114/150 finished, lap 27.88 s, race 591.2 s (teacher 579.5 s).
+
+| Steps | Drill crashes | Speed err (m/s) | Yaw-rate err (rad/s) | Track finished | Lap (s) | Race (s) |
+|---|---|---|---|---|---|---|
+| FollowOrders | 0 | 1.37 | 0.38 | 114/150 | 27.88 | 591.2 |
+| 3.0M (after copying) | 0 | 1.69 | 0.42 | 140/150 | 33.35 | 676.3 |
+| 6.1M (RL) | 0 | 1.44 | 0.18 | 132/150 | 28.94 | 595.6 |
+| 9.1M (RL) | 0 | 1.41 | 0.16 | 119/150 | 28.02 | 589.3 |
+| 12.2M (RL) | 0 | 1.41 | 0.14 | 121/150 | 28.54 | 597.9 |
+| 15.2M (RL) | 0 | 1.41 | 0.14 | 126/150 | 28.55 | 593.4 |
+
+Stopped at 15.2M (owner: "Agreed, you can stop now"): both tests flat since 12M. The owner's prediction held: it learned both drills (no exam crashes, low grip included; yaw-rate tracking 0.38 → 0.14 rad/s) but on the track, on the teacher's orders, it races 589–598 s, no better than the controller it copied.
+
+### Two layers, step 2: the upper layer gives the orders (`runs/p49-upper`, `sdc/phase47/upper.py`, `SDC_REAL=truggy3`)
+
+- **Upper:** sensors only, its own GRU memory. On the ground it outputs the orders (turn k* within ±0.45/m, speed v* 0–12 m/s) to the frozen lower layer (15.2M). In the air, which the pad never had, it outputs steering and throttle itself.
+- **Reward:** as E7: progress, −200 for a crash, +50 for a finished lap.
+- **Learning:** copy the teacher's orders and air control for 3M steps (DAgger), then PPO with a privileged critic. 12 h, 3 workers × 64 cars, E2's 181 training loops.
+- **Score:** the 150 selection runs every 3M steps. Reference, the teacher's orders through the same wiring: 124/150, lap 28.65 s, race 597.3 s (teacher 579.5 s).
+
+Owner, on what to look for first as a sign of a racing line: "Earlier turn in seems more direct and reliable". Measure: the shift that best lines steering up with the track's curvature at the car (teacher 0.1 s early, E7 0.1 s late), for the upper layer against the teacher's-orders reference.
+
+First try (`runs/p49-upper-a`) failed in the copy: with the copy driving more of the cars, finished laps fell from 75% (340k steps) to 0% (1.7M) and the copy error rose (0.016 → 0.23); it had settled on a steady left turn (mean turn-order error +0.47 of full scale, even with the teacher driving). Likely cause: the actor's and the new critic's gradients were clipped together, and the critic's (a crash is −200) took nearly all of the norm. Restarted with them clipped apart. Each worker now keeps its own third of the training loops: a worn track takes 0.45 s to build and only 64 are cached, so cycling all 181 rebuilt one on every reset (145 → 366 steps/s).
+
+Restart, copy phase: at 1.7M steps (the copy driving every car) 24% of laps finished, copy error 0.078 and flattening; no collapse. With the teacher driving, the copy's orders are close (turn error 0.14 of full scale); with the copy driving, 0.51: it drifts and can't recover.
+
+### Owner: a skill curriculum, maybe three layers (2026-11-30)
+
+"It sounds like this proves the process could work, but it also sounds like we don't get a good driver out of it. I'm curious about the drills. The dog bone and four cone tracks are good test beds for putting skills together, but I think we need to start with training very basic and very specific skills with the goal being just to learn the controls. Start plain simple then build up.  Things like straight line acceleration, braking, constant circle, s curves, slide recovery, intentional slides, jumps , control in the air, corner entry, hitting the apex, bad position recovery, etc. Build a full repertoire of driving skills. Practice each one until it's perfect under varying conditions. Each skill gets its own goal that it trains against. Then some step to teach it how to put the skills together (perhaps our dog bone and four cone tracks with jumps added). That all together builds the lower layer. Maybe it's even three layers - low to figure out controls at all, mid to align controls to specific scenarios (like listed above), high to race our track? What do you think?"
+
+Owner, on what the layers are for: "Here's the thing, if we teach these basic controls separately, training the track should be quicker so we can iterate faster and start from a stable set of car controls. Is that right? Also, the goal here is to eliminate the teacher teaching it a bad line. Having all these skills built in means we have flexibility - either eliminate the teacher on the track or lower it's influence. Right?"
+
+On pass marks: ""Perfect" is probably an over statement. But there are too many tests for me to define criteria. You decide." And: "We're trying to teach the car to drive separately from the track. Once it knows how to drive, we can let it learn the best way to take the track. ... We're trying to fix the problem that the trainer favors the center line, which means the student reacts late to corners and never learned to race (how I can beat it driving myself). Solution: use the trainer to teach skills and how to drive. Then apply those skills with RL to figure out a track."
+
+**Notes: the idea, as it has run through this phase.**
+
+- **The problem (2026-11-28):** the teacher holds the centre line, so its copies turn late ("oh crap I'd better turn") and never learn a racing line. The owner, driving, beats it by entering wide, turning early and hitting the apex.
+- **The idea (2026-11-28):** the teacher teaches car control through skills and drills; RL learns how to apply them on the track. What is fixed is how to work the controls; what varies is how to use them in each situation.
+- **Owner's prediction (2026-11-28):** a better way to teach, but the first try won't work well; the handoff between skills and racing will need tweaking.
+- **Step 1 (`p49-lower`):** the drill layer follows speed and turn orders: no drill crashes, low grip included. On the track with the teacher's orders it races 589–598 s, no better than the teacher's plan allows. The owner predicted "it can learn to do both drills but it won't transfer that to the track."
+- **Step 2 (`p49-upper`, stopped):** the upper layer copied the teacher's orders before RL. That brings the centre line back in, which is what this is meant to remove. Stopped at the owner's message above. The pieces stay for reuse: the frozen lower under an order-giving top, and the per-worker loop split.
+- **Plan (2026-11-30):**
+  - **Skills:** a repertoire of skills, simple first, each with its own drill, goal and pass mark, under varying grip and physics, taught by a scripted teacher on that skill and polished by RL.
+  - **Combining:** dog bone and four cone, with jumps, to put the skills together.
+  - **The track:** RL with the teacher removed, or its weight small.
+  - **Possibly three layers:** controls, skills for situations, racing.
+
+**Draft skill plan (2026-11-30, for the owner's review).** Each skill: a drill, a scripted teacher for that skill only (it may see the true state), a goal it is scored on, a pass mark (share of 40 exam reps inside the target, grip and physics across the gate range).
+
+| Layer | Skill | Order / goal | Pass mark |
+|---|---|---|---|
+| Controls | straight-line speed | reach and hold v* | within 0.3 m/s, 95% |
+| Controls | braking to a mark | stop or slow to v* by a cone | within 0.5 m of the cone, 95% |
+| Controls | constant circle | radius R at v* | within 0.3 m, 95% |
+| Controls | S-curves | follow changing turn orders | yaw-rate error under 0.2 rad/s, no crashes |
+| Controls | intentional slide | hold slip angle β* (new order) | within 5°, 90% |
+| Controls | slide recovery | start sliding, straighten out | straight within 1 s, in lane, 95% |
+| Controls | jumps | take off at v*, land straight | landed within 15° yaw, 95% |
+| Controls | air control | pitch at landing θ* (new order) | within 10°, 90% |
+| Situations | corner entry | start wide, turn in early | exit speed vs the teacher's, in lane |
+| Situations | hitting the apex | inside edge at the apex | within 0.4 m of the apex, 90% |
+| Situations | bad-position recovery | start off line or crooked | back in lane, no crash, 95% |
+| Combine | dog bone, four cone, + jumps | lap time | no crashes, 95% |
+| Race | the track | race time, RL only | beat the teacher's 579.5 s |
+
+Speed, braking, circle and S-curves are mostly the drill layer already (p49-lower): they get their own exams first. New work starts with the slide and air orders.
+
+Owner: "Let's try learning them racing but keep a note that we can move them to skills if they are weak. Also, there might be more skill to flesh out your lists. Things like slide recovery. Not just starting in a bad position, but include dynamics and ask for a recovery"
+
+- **Situation skills** (corner entry, apex, bad-position recovery): learned by the racing layer on the drills and the track, not as their own layer. **Note:** move them into skills if the racer is weak at them.
+- **Recovery skills, with the trouble made mid-drive** (not just a bad start):
+  - Grip and slides:
+    - power oversteer: too much throttle in a turn;
+    - lift-off oversteer: lifting mid-corner;
+    - understeer push: the front washes out, so lift and unwind;
+    - a low-grip patch mid-corner;
+    - a fishtail that builds (tank-slapper).
+  - Knocks and bumps:
+    - a sideways shove at speed, as from a car or a rut;
+    - a bump that unsettles it mid-corner;
+    - a wheel lifting (near roll-over).
+  - Landings:
+    - landing crooked, or with yaw rate;
+    - landing nose-high or nose-low;
+    - landing on low grip.
+
+  In each drill the car is driving to orders when the trouble is applied: a shove or yaw kick on the chassis, a grip drop for a stretch, a bump. It is scored on getting back to its orders, how long that takes, and staying in the lane.
+
+### Skill exams, baseline (`sdc/phase47/skills.py`, `runs/p49-skills-*.json`)
+
+40 reps per skill at gate-range grip and physics; low grip = friction ≤ 0.78. Pass marks are in the module docstring. A recovery passes when the car is back under control within 1 s of the trouble ending: slip under 6°, pointing within 15° of the track, within 1 m of the centre line, held 0.3 s.
+
+| Skill | FollowOrders pass | low grip | Drill layer (15.2M) pass | low grip |
+|---|---|---|---|---|
+| speed | 98% | 93% | 75% | 73% |
+| brake | 95% | 100% | 15% | 0% |
+| circle | 100% | 100% | 100% | 100% |
+| scurve | 15% | 46% | 100% | 100% |
+| shove | 100% | 100% | 98% | 93% |
+| yawkick | 95% | 93% | 82% | 73% |
+| fishtail | 92% | 100% | 82% | 67% |
+| patch | 90% | 71% | 88% | 64% |
+| push | 95% | 93% | 100% | 100% |
+| power | 52% | 0% | 40% | 7% |
+| lift | 100% | 100% | 100% | 100% |
+| roll | 98% | 93% | 100% | 100% |
+
+The drill layer fails:
+- **Braking to a cone:** it rarely stops; the drill orders never went below about 2 m/s.
+- **Power oversteer:** low grip especially.
+- **Yaw kick and fishtail:** on low grip.
+- **Holding speed:** 75%; it sits about 0.2 m/s off.
+
+FollowOrders fails S-curves (it lags the turn orders) and power oversteer. Not examined yet, no order for them: intentional slides, jumps, air control.
+
+### Skill training (`runs/p49-skills`, `SDC_REAL=truggy3`)
+
+The drill layer trained on the skills by PPO, starting from its 16.2M checkpoint, with no copy phase. Half of the episodes are on skill pads and half on drill pads, and half of all episodes get a mid-drive trouble. Throttle-override steps are left out of the policy loss. 10 h. Exam pass rates (40 reps):
+
+| Skill | 0 | 3.0M | 6.1M |
+|---|---|---|---|
+| speed | 75% | 85% | 88% |
+| brake | 10% | 80% | 98% |
+| circle | 100% | 100% | 100% |
+| scurve | 100% | 100% | 100% |
+| shove | 98% | 95% | 95% |
+| yawkick | 85% | 85% | 88% |
+| fishtail | 78% | 72% | 72% |
+| patch | 85% | 90% | 92% |
+| push | 100% | 100% | 100% |
+| power | 42% | 48% | 48% |
+| lift | 100% | 100% | 100% |
+| roll | 100% | 100% | 100% |
+
+Drill exam unchanged at 3.0M and 6.1M: no crashes, error 0.14.
+
+Owner, on what they do in a power slide on corner exit: "Lift a little bit keep some throttle (maybe 50%) and mostly counter steer, both at the same time"
+
+The power trouble held the throttle full for 0.4 s, so the car could not lift until the slide was large. Changed: the slide starts already under way (rear wheels spun to 2-3x ground speed, a 1.8-2.8 rad/s yaw push into the turn), the throttle is held full for only 0.16 s, and a pass also needs 60% of the starting speed kept at recovery. New power exam (40 reps): FollowOrders 95% (low grip 86%), drill layer 15.2M 72% (21%), skills 6.1M 78% (36%).
+
+Stopped at 6.1M and restarted from there with the new power trouble: `runs/p49-skills2` (seed 2, 10 h).
+
+| Skill | 0 | 3.0M |
+|---|---|---|
+| speed | 88% | 80% |
+| brake | 98% | 98% |
+| circle | 100% | 100% |
+| scurve | 100% | 100% |
+| shove | 95% | 98% |
+| yawkick | 85% | 88% |
+| fishtail | 75% | 78% |
+| patch | 92% | 90% |
+| push | 100% | 98% |
+| power (new) | 80% | 85% |
+| lift | 100% | 100% |
+| roll | 98% | 100% |
+
+Drill exam unchanged: no crashes, error 0.14. With 40 reps, one rep is 2.5%; changes under about 10% are noise.
+
+6.1M: speed 90%, brake 98%, shove 92%, yawkick 82%, fishtail 80%, power 80%, the rest 92-100%. Recoveries flat since the restart.
+
+Failures at 6.1M (40 reps each), net against the scripted follower (FollowOrders) on the same reps:
+
+| Skill | Net fails | on low grip | crashes | Follower fails | crashes |
+|---|---|---|---|---|---|
+| power | 8 | 8 | 5 | 2 | 0 |
+| fishtail | 8 | 5 | 7 | 3 | 1 |
+| yawkick | 7 | 4 | 6 | 2 | 2 |
+
+The net loses these mostly by leaving the lane, mostly on low grip, where the follower holds on. Low-grip recoveries are rare in training (half of reps get a trouble, one of eight kinds, about a third on low grip), so PPO sees few of them.
+
+Change (`coach`): on recovery steps only (from a trouble's start to 1.5 s after it ends), a copy loss toward the follower's action, weight 1.0, alongside PPO. The trainer teaches the skill; the track is not involved. Restarted from skills2 at 6.1M: `runs/p49-skills3` (seed 3, 10 h). Copy error on recovery steps 0.069, then 0.051.
+
+skills3 at 3.0M (40 reps): speed 95%, brake 92%, yawkick 88%, fishtail 82%, power 80%, the rest 90-100%; drill exam no crashes. Training crash rate 1.7% → 0.7%, copy error 0.036.
+
+The 40-rep exam can't see a few points, so the three recoveries again with 120 reps (pass / crash / low-grip pass; reps 100-119 share pad shapes with training):
+
+| Skill | skills2 6.1M (before coach) | skills3 3.0M |
+|---|---|---|
+| power | 76% / 11% / 38% | 76% / 17% / 38% |
+| fishtail | 90% / 9% / 80% | 92% / 7% / 86% |
+| yawkick | 84% / 12% / 64% | 87% / 8% / 68% |
+
+What the cars do in a power slide on low grip (14 reps each of the 40; t from the end of the forced full throttle; mean throttle, mean |slip|):
+
+| t | Follower throttle | slip | Net (skills3 3.0M) throttle | slip |
+|---|---|---|---|---|
+| 0.00 s | −0.11 | 15° | −0.65 | 16° |
+| +0.10 s | −0.32 | 16° | −0.22 | 20° |
+| +0.20 s | −0.25 | 12° | +0.04 | 23° |
+| +0.40 s | +0.06 | 8° | +0.18 | 24° |
+| +0.70 s | +0.26 | 5° | +0.26 | 27° |
+
+Passed: follower 12 of 14, net 6 of 14. The net snaps off the throttle hard, then is back on it by 0.2 s while the slide is still growing; the follower eases off to light braking for 0.3 s and returns to throttle as the slip falls. Neither keeps the owner's ~50% throttle.
+
+skills3 at 6.1M (40 reps): power 90%, fishtail 80%, yawkick 88%, speed 98%, brake 90%, the rest 92-100%; drill exam no crashes; copy error 0.028. With 120 reps: power 80% / 16% crash / 47% low grip, fishtail 92% / 6% / 86%, yawkick 87% / 7% / 68%. Power slide on low grip: 10 of 14 passed; the throttle trace is unchanged (−0.66, −0.24, +0.04, +0.20, +0.25) but slip peaks at 22° at 0.2-0.4 s and falls to 20° by 0.7 s (it grew to 27° at 3.0M): the gain so far is in the steering, not the throttle.
+
+skills3 at 9.1M: 120 reps power 78% / 18% crash / 42% low grip, fishtail 97% / 2% / 93%, yawkick 92% / 8% / 80%, brake 92% / 0% / 93%; drill exam no crashes; copy error 0.019. Power-slide throttle trace unchanged (−0.70, −0.28, +0.06, +0.21, +0.26; slip 25° at 0.7 s, 8 of 14 low-grip passed). The coach fixed fishtail and yaw kick; power slides on low grip are about 1 in 50 reps, too few.
+
+Stopped at 9.1M. `runs/p49-skills4` (seed 4, 8 h) from there: power troubles 3x as likely (`trouble_w=power:3`), coach weight 2.0.
+
+skills4 at 3.0M (120 reps): power 82% / 15% crash / 51% low grip, fishtail 96% / 3% / 93%, yawkick 91% / 7% / 77%; drill exam no crashes.
+
+Why the power-slide throttle never changed:
+- **Wheel speeds lie at the handover.** At the end of the forced throttle all four wheels read about 7.4 m/s against a true 4.7 m/s (the centre diff shares the spin), so the net brakes hard (−0.65) on a false over-speed. They agree again by 0.2 s. The follower reads the true speed.
+- **But that is not what fails.** A follower that may only use the wheel speeds (the lower axle's average as its speed; its traction control then never acts) still passes 92% / 0% crash / 87% low grip with 120 reps. The task can be done from the sensors.
+- **The steering is what differs** (low grip, steering toward the turn, + into it, − counter-steer):
+
+| t | Follower steer | throttle | slip | Net (skills4 3.0M) steer | throttle | slip |
+|---|---|---|---|---|---|---|
+| −0.02 s | −0.86 | +1.00 | 14° | −0.74 | +1.00 | 15° |
+| 0.00 s | −0.83 | −0.11 | 15° | −0.76 | −0.63 | 16° |
+| +0.10 s | −0.36 | −0.32 | 16° | −0.72 | −0.26 | 19° |
+| +0.20 s | −0.01 | −0.25 | 12° | −0.60 | +0.01 | 20° |
+| +0.40 s | +0.27 | +0.06 | 8° | −0.44 | +0.17 | 19° |
+| +0.70 s | +0.26 | +0.26 | 5° | −0.20 | +0.25 | 20° |
+
+Both catch the slide with full opposite lock. The follower unwinds it within 0.2 s, as the yaw rate falls, and is turning into the corner again by 0.4 s. The net holds the counter-steer for most of a second, so the car runs wide and stays sideways.
+
+Owner, on when to unwind the counter-steer: "I think it's rate of rotation. I typically have to be pretty quick to back off the counter steer. Honestly the way most of my cars have handled, once I get into a power slide I can let go of steering (I.e., straight) and corner using throttle. If I hit something or land poorly that causes a slide, something hard counter steer plus throttle pull me out of it. But you have to be really careful about the snap back because that's often worse than the initial slide. This really depends on the car, surface, and scenario. Probably best to do some wide experimentation and see what works best."
+
+### Recovery styles (`sdc/phase47/styles.py`, `runs/p49-styles.json`)
+
+Six scripted styles drive from a trouble's start to 1.5 s after it ends (FollowOrders otherwise); speed from the wheel speeds (the slower axle) for all, true slip allowed. 120 reps per cell: pass / crash / low-grip pass / snap-back (after settling under 6°, the slip passes 8° the other way).
+
+| Style | power | fishtail | yawkick | shove |
+|---|---|---|---|---|
+| follow (yaw-rate unwind, gain 0.3) | 93 / 0 / 89 / 0 | 97 / 2 / 98 / 12 | 90 / 6 / 80 / 11 | 92 / 0 / 77 / 8 |
+| fast (gain 0.6) | 95 / 0 / 93 / 0 | 91 / 6 / 95 / 18 | 88 / 5 / 75 / 20 | 96 / 0 / 89 / 2 |
+| slow (gain 0.15) | 73 / 19 / 38 / 1 | 78 / 19 / 61 / 12 | 78 / 13 / 48 / 10 | 92 / 2 / 80 / 2 |
+| straight (wheels straight, throttle 0.5, until slip < 6°) | 58 / 23 / 13 / 0 | 72 / 6 / 45 / 25 | 71 / 26 / 39 / 5 | 98 / 0 / 93 / 2 |
+| hard (full opposite lock + throttle 0.5 until the extra rotation stops) | 91 / 0 / 87 / 2 | 91 / 7 / 91 / 16 | 91 / 6 / 80 / 19 | 92 / 0 / 77 / 8 |
+| lift (follow's steering, throttle 0) | 92 / 1 / 87 / 0 | 100 / 0 / 100 / 2 | 99 / 0 / 98 / 6 | 96 / 0 / 89 / 0 |
+
+- Unwinding slowly fails, as the owner said ("pretty quick to back off").
+- Wheels straight on throttle fails here, except after a shove. The exam asks for the car back near the centre line within 1 s, which a throttle-steered slide may not meet; it may still be a racing tool.
+- Hard counter-steer works about as well as the yaw-rate unwind, with more snap-back.
+- A full lift with a quick yaw-rate unwind is best on three of four, with the least snap-back. This runs against the owner's experience ("Lift a little bit keep some throttle"), and the lift-off trouble passes 100% for every driver: the sim may under-model lift-off oversteer.
+
+skills4 at 6.1M (resumed at 3.9M after a container restart): 40 reps all skills 88-100% (power 92%, fishtail 100%, yawkick 92%, brake 88%); drill exam no crashes. 120 reps: power 86% / 12% crash / 62% low grip, fishtail 100% / 0% / 100%, yawkick 92% / 8% / 80%, shove 96% / 2% / 89%. Power on low grip: 38% (skills3 9.1M) → 51% (skills4 3.0M) → 62%.
+
+Owner, on lifting mid-corner on loose dirt and keeping a slide: "It can but not too much. I don't doubt your results that letting off throttle ends the slide. My comment was more about if you can control it in a corner it can pay off to keep the slide. But on these cars that stable slide around a corner might be a really small window, in which case recover then continue is a good policy"
+
+Taken: mild lift-off oversteer in the sim is plausible. Recovering (lift, quick unwind) is the controls layer's skill; holding a slide through a corner is a racing choice, for the intentional-slide order and the racing layer. The coach changes to the lift style.
+
+Stopped skills4 at 6.9M. `runs/p49-skills5` (seed 5, 8 h) from there: as skills4, plus `coach_lift=1` (the coach's throttle is 0 on recovery steps).
+
+Owner, on setting the state directly: "do you need to create these scenarios with car controls like you've described or can you just place a car at a specified position and velocity vector and then let the student take over? I suppose the car leverages history in its training. But it should learn how to handle these scenarios regardless of how it got there. Any ideas to incorporate that better?"
+
+Ideas offered: teleport mid-drive into a random state; a state sweep over slip, yaw rate, speed, wheel spin, offset and heading; more practice where it fails.
+
+Owner, on teleporting mid-drive: "Would #1 result in the car thinking normal plain driving could result in suddenly being wildly out of control? I'm not saying that these things come out of the blue, they often result from pushing too hard to being in a bad position (sometimes due to other cars that you need to navigate). Couple that with bumps and small random variance. I don't want to lead you astray here. You only need to include this if you think it's a good idea"
+
+Decision: no mid-drive teleport. The run-up to a slide (getting loose, pushing too hard) is information the car should learn to read, and a slide out of nowhere teaches it that history means nothing and that calm driving is risky. Swept states, if used, start an episode (empty memory, as every episode starts). Slides from pushing too hard come from the racing layer's own RL, on a track with bumps and grip noise.
+
+### Worn-track racer (`runs/p49-racer`, `SDC_REAL=truggy3`)
+
+The RL racer retrained on `truggy3`. Its privileged inputs gain the groove's grip under each tyre, the offset from the race line at 0–20 m ahead, and the track state. 16 h on 2 workers, running alongside E7p.
+
+- 2-pass race estimates: 584 s after copying the teacher, 555 at 3M, 540 at 6M, 528 at 9M, 523 at 12M, 524 at 15M, **512 at 15.8M** (end: 119/150 finished, lap 24.14 s), against the teacher's 579.5 s bar on the worn track. The end checkpoint is the coach for the `truggy3` sensor cars.
+
 ### Owner on racing lines (2026-11-28)
 
 "Watching the replay I see two behaviors that mean I could race better than this car. First, it seems to aim for the center line. Sometimes it makes big corrections to get there. I think that's what the teacher does and it makes sense because it maximizes buffer of track space. But a human driver would aim for more of a racing line - enter corners wide, turn early, hit the apex, etc. Rarely do I actually aim for the the center line. I almost always want to be near an edge. Perhaps related, I see the car turning late instead of early. Like it's well into the corner and goes oh crap I'd better turn! My hope was that the teacher would teach it to get around the track and use its controls. And then RL would get it finding these tricks for how to really race. I don't think we've gotten there. Although I did say that it finally looks more like racing. I think that's because there are corners where I see it slide and counter steer. And it appears to be attacking the track a little more."
@@ -613,3 +955,526 @@ Go-ahead: run it after the current queue, on whichever car and setup gives the b
 Owner's correction: "It's probably called a dog bone rather than a wishbone, but I think you understood anyway."
 
 **Prediction (owner, before the two-layer test):** "My prediction is that this is a better way to teach it, but our first attempt won't be so successful. I think we're going to need some tweaking because of the handoff between skills and racing. And so the RL learner might not pick up enough off the bat. This seems like we're asking a lot from it, and every time we've done that, we lose driving capability. So my prediction is the first pass will not work very well, but we'll get some ideas to make it better, and this will be the way forward."
+
+#### skills5 at 3M: the lift coach broke plain driving
+
+| Skill | skills4 3M | skills5 3M |
+|---|---|---|
+| speed | 95% | 2.5% |
+| brake | 88% | 0% |
+| power | 88% | 80% |
+| fishtail / yaw kick / shove | 90 / 93 / 95% | 100 / 98 / 100% |
+
+The net held speeds about 15% under the order. It stopped short of the cone. Cause: the coach asked for throttle 0 for the whole 1.5 s after the trouble, when the car already looks like it is driving normally. The net cannot tell those steps from plain driving, so it learned to lift everywhere.
+
+Fix: the coach lifts only while the slip is over 6°. skills5 was stopped, and **p49-skills6** (seed 6, 8 h) starts again from skills4 at 6.88M with the fixed coach.
+
+Owner, 2026-12-01, on lifting only during the slide: "No, that makes sense to only cut during the slide"
+
+#### skills6 at 3M (lift coach only while sliding)
+
+40-rep eval: speed 92.5%, brake 85%, so plain driving is back. scurve fell to 77.5%.
+
+120 reps, pass / low-grip pass:
+
+| Skill | skills4 6.1M | skills6 3M |
+|---|---|---|
+| power | 86 / 62% | 85 / 62% |
+| fishtail | — | 98 / 96% |
+| yaw kick | 92 / 80% | 92 / 80% |
+| shove | — | 97 / 91% |
+| scurve | — | 83 / 97% |
+
+No gain on power yet; it is level with skills4.
+
+#### skills6 at 6.1M
+
+40-rep eval: speed 95%, brake 82.5%, scurve 82.5%, power 92.5%.
+
+120 reps, pass / low-grip pass:
+
+| Skill | skills6 3M | skills6 6.1M |
+|---|---|---|
+| power | 85 / 62% | 82 / 56% |
+| fishtail | 98 / 96% | 98 / 96% |
+| yaw kick | 92 / 80% | 92 / 80% |
+| shove | 97 / 91% | 97 / 91% |
+| scurve | 83 / 97% | 83 / 97% |
+
+Power steering trace on low grip (40 reps, 14 low grip). Steer is in the direction of the turn; negative is counter-steer.
+
+| t after trouble | follower steer | net steer | follower slip | net slip |
+|---|---|---|---|---|
+| 0.0 s | −0.83 | −0.78 | 15° | 16° |
+| 0.1 s | −0.36 | −0.65 | 16° | 19° |
+| 0.2 s | −0.01 | −0.47 | 12° | 17° |
+| 0.4 s | +0.27 | −0.36 | 8° | 16° |
+| 0.7 s | +0.26 | −0.04 | 5° | 14° |
+
+The net still holds counter-steer for about 0.5 s longer than the follower, the same fault as skills3. The lift coach did not change it. The container restarted at 6.14M; training resumed.
+
+Owner, 2026-12-01, on what tells them to come off the counter-steer: "There is some amount of sound and the amount of debris kicked up that help, but mostly it's just the angle of the car vs the direction of travel."
+
+#### Can the net see the slip? (probe on skills6 6.1M)
+
+Ridge regression from the net's state to the true slip angle, on power reps (80 reps; 60 train, 20 test; steps from the trouble to 1 s after it):
+
+| Input | signed slip R² | rmse | \|slip\| R² | \|slip\| rmse |
+|---|---|---|---|---|
+| GRU memory | 0.89 | 5.2° | 0.21 | 5.5° |
+| this step's sensors | 0.86 | 5.9° | 0.27 | 5.3° |
+| both | 0.90 | 4.8° | 0.55 | 4.2° |
+
+The \|slip\| column comes from an earlier 40-rep run on absolute values, so it is a rougher measure.
+
+The net knows which way it is sliding but only roughly how far: about 5° off, when the unwind decision lies between 15° and 6°. The scripted follower does not read the slip, though. It tracks yaw rate against the path, which the gyro gives directly, and its wheel-speed-only version passed 92.5%. So the sensors suffice for that strategy. The fault is more likely training than sensing.
+
+Test: **p49-skills7** (seed 7, 6 h) starts from skills6 at 6.64M with the coach on power recoveries weighted 4× (coach_power=4).
+
+#### skills7 at 3M (coach 4× on power recoveries)
+
+40-rep eval: speed 92.5%, brake 77.5%, scurve 85%, power 92.5%, other recoveries 92–100%.
+
+120-rep power: 84% / 58% low grip, no better than skills6 (82 / 56%).
+
+Low-grip steering trace: −0.62 at 0.1 s, −0.39 at 0.2 s, −0.35 at 0.4 s, −0.07 at 0.7 s. That is nearly the same as skills6. A 4× coach did not pull the unwind earlier. The copy error on recovery steps stays high (bc_mse 0.043 weighted). The follower's steering is a simple function of what the net senses (curve feed-forward minus 0.3 × (gyro − speed × curvature)), yet the net does not fit it on these steps.
+
+#### Can the net fit the coach? (offline, skills7 3M)
+
+The net drove 48 power reps; the coach's action was recorded on every step. A copy was fine-tuned on the coach loss alone, recovery steps only, 36 reps train and 12 held out:
+
+| | steer mse | throttle mse |
+|---|---|---|
+| start | 0.0063 | 0.028 |
+| after 8 epochs | 0.0039 | 0.015 |
+
+Steering already matches the coach on the net's own states (rms 0.08). The net's long counter-steer is what the coach itself asks for once the slip has grown. The gap is in the throttle (rms 0.17 at the start, and it fits slowly). The coach's throttle uses the true speed. After a power slide the wheel speeds read far above it (7.4 against 4.7 m/s), so the sensors cannot tell the net what the coach's throttle will be. The honest follower, with speed from the wheels, passed power 92.5% (87% low grip).
+
+Change: **p49-skills8** (seed 8, 6 h) starts from skills7 with coach_honest=1. The coach reads its speed from the wheel speeds, so its action is a function of what the net senses. Other settings as skills7.
+
+#### skills8 at 3M (honest coach)
+
+40-rep eval: speed 95%, brake 77.5%, scurve 77.5%, power 92.5%, other recoveries 92–100%.
+
+120-rep power: 85% / 60% low grip. No change.
+
+| Run (all at 3M unless noted) | power pass / low grip |
+|---|---|
+| skills4 6.1M (coach) | 86 / 62% |
+| skills6 (lift only while sliding) | 85 / 62% |
+| skills7 (coach 4× on power) | 84 / 58% |
+| skills8 (honest coach) | 85 / 60% |
+| honest follower (scripted) | 92.5 / 87% |
+
+Power on low grip has sat at about 60% through four coach changes.
+
+Owner, 2026-12-01, on the power plateau: "We tried estimating speed in the past from history of the current spatial sensors. I think it worked but didn't help. I'm ok with trying 1 and maybe add that estimator as a 1.5 if it isn't enough."
+
+Decision: accept power recovery at about 85% (60% low grip) and move on to the next skills. If power slides cost crashes once racing, add the speed estimator from history of the spatial sensors (1.5).
+
+Owner, 2026-12-01, on the pitch at landing: "Depends if you're on the down slope or past it, but generally you want to match whatever angle ground you're landing on. Maybe a separate step, but we should add yaw control too. If you take off at an angle, you can often straighten out in the air with steering and throttle/brake. Typically you do some amount of both"
+
+#### Can the car turn itself in the air? (sim check)
+
+The car was lifted 1.2 m with its wheels spinning at 8 m/s. One action was held for 0.4 s, and the table gives the change over that time. Positive yaw is to the left. Scratch script airyaw.py.
+
+| Action | yaw | pitch | roll |
+|---|---|---|---|
+| coast | +0.5° | +26° | −3° |
+| steer left | −1° | +27° | +8° |
+| steer right | +2° | +27° | −14° |
+| throttle | +4° | −22° | −6° |
+| brake | 0° | +55° | −1° |
+| left + throttle | −11° | −18° | +21° |
+| left + brake | 0° | +55° | 0° |
+
+Pitch control is strong: throttle drops the nose and brake lifts it. Steering alone mostly rolls the car. Steering with throttle gives some yaw, about 11° in 0.4 s, with a lot of roll. Steering with the brake does nothing, because the wheels stop. The coast pitch drift (+26°) likely comes from the test setup, where the wheels were spun up instantly.
+
+Owner, 2026-12-01, on yaw in the air: "Not much yaw, maybe 10-20 deg on a big jump. 2:1 sounds about right"
+
+So the sim's air yaw (about 11° in 0.4 s, with about 2° of roll per degree of yaw) matches the owner's car. Air control plan: one air order with a pitch target first (match the landing ground's slope). A yaw target (line up with the direction of travel, up to 10-20°) comes as a second step.
+
+### Air control: the pitch order
+
+- **Order θ\*:** the pitch to land at, given only while airborne (0 on the ground). For now it is the slope where the ballistic arc meets the ground (the owner's "match whatever angle ground you're landing on"). Later the racing layer gives it. The lower net takes a third order input. Older nets load with a zero column for it (`lo.load_net`), so they act exactly as before on the ground.
+- **Jump pad:** an oval (straights 32-40 m) with one jump on each straight, the race loops' kinds (double, table, drop) and sizes. The speed order is each jump's design speed from 6 m before the kicker.
+- **Exam `air`:** one lap, two jumps. A pass needs every landing (0.16 s or more in the air) within 10° of the ground's slope at touchdown, and no crash.
+- **Air coach (`lo.air_control`, FollowOrders in the air):** Phase 4.5's air control, with wheels straight and throttle u0 + kp(θ\* − pitch) − kd·pitch rate, where u0 is the throttle at takeoff. With the teacher's kp 6 and kd 0.5 it overshot. The car leaves a kicker about 30° nose up while already rotating nose down at about 2 rad/s, so the coach braked hard and the car landed up to 38° nose down. Gain sweep, 24 reps, FollowOrders:
+
+| kp \ kd | 1 | 2 | 3 |
+|---|---|---|---|
+| 2 | 71% (err +3.5 ± 5.4°) | 25% | 13% |
+| 4 | 88% (−1.4 ± 4.0°) | 67% | 21% |
+| 6 | 83% (−3.3 ± 3.7°) | 88% (+2.4 ± 2.6°, all within 10°) | 75% |
+
+Taken: kp 6, kd 2. On 40 reps it passes 92.5%, and its 3 failures are running off the lane after a good landing. The air coach teaches every airborne step (own 2). At touchdown the reward gets −10·(pitch − θ\*)².
+
+**p49-air1** (seed 9, 8 h) starts from skills8 at 3.69M with the skills8 settings plus the jump pad. At step 0: air 0%, everything else as before.
+
+#### air1 at 3M
+
+40-rep eval: air 45% (0% at the start). The other skills held: speed 95%, brake 75%, scurve 85%, power 95%, the other recoveries 92–100%.
+
+Air detail (40 reps): no crashes. 69% of landings are within 10°, error −4.2 ± 9.5° (nose low). The scripted coach scores +2.4 ± 2.6°.
+
+Owner, 2026-12-02, on takeoff and landing: "Nothing on take off. Best to keep steady throttle. Also no rush to get to the right angle. It's generally pretty smooth in the air. I would say it's better to land nose up than nose down."
+
+Read: the coach already holds the takeoff throttle as its reference, and kd 2 keeps it smooth. Nose-up is the safer miss. The coach lands +2.4° on average, but the net misses nose-low (−4.2°). Planned for the next restart: a landing penalty twice as heavy for nose-down errors.
+
+Owner, 2026-12-02, on an uneven band for the air exam: "Uneven for the exam is a good idea"
+
+Changed: a landing passes from 7° nose-down to 12° nose-up of the ground (`AIR_DOWN, AIR_UP`). Training: nose-down landing misses cost twice as much (`land_down=2`). Both take effect from the next restart; air1's own evals still use ±10°.
+
+#### air1 at 6.1M
+
+40-rep eval (old ±10° band): air 57.5%, the other skills as at 3M (speed 97.5%, brake 75%, scurve 82.5%, power 95%).
+
+On the new band (−7° to +12°), 40 reps:
+
+| | pass | crash | landing error | in band |
+|---|---|---|---|---|
+| net 6.1M | 57.5% | 2.5% | −0.8 ± 8.4° | 76% |
+| coach | 92.5% | 7.5% | +2.4 ± 2.8° | 100% |
+
+The bias is gone; the spread is the problem.
+
+**p49-air2** (seed 10, 8 h) starts from air1 at 6.14M with nose-down misses costing 2× (`land_down=2`). It also gets 3× the jump pads (`pad_w=jump:3`, a new option), because air steps are a small share of practice.
+
+#### air2 at 3M
+
+40-rep eval: air 70% (new band). Other skills: speed 97.5%, brake 80%, scurve 75%, power 92.5%, other recoveries 92.5–100%.
+
+Air detail: 5% crash, landing error +1.2 ± 6.9°, 85% of landings in band (air1 6.1M: −0.8 ± 8.4°, 76%).
+
+#### air2 at 6.1M
+
+40-rep eval: air 75%. Other skills: speed 95%, brake 77.5%, scurve 90%, power 92.5%, other recoveries 92.5–100%.
+
+Air detail: no crashes, landing error +0.7 ± 7.8°, 85% of landings in band.
+
+| Jump kind | landings | error | in band |
+|---|---|---|---|
+| double | 30 | −1.4 ± 9.8° | 83% |
+| table | 24 | +3.0 ± 5.6° | 92% |
+| drop | 26 | +0.6 ± 6.4° | 81% |
+
+Can the net see its pitch error in the air? Ridge probe for pitch − θ\* on airborne steps (60 reps train, 20 test):
+
+| Input | R² | rmse |
+|---|---|---|
+| GRU memory | 0.96 | 2.2° |
+| this step's sensors | 0.97 | 1.8° |
+| both | 0.98 | 1.7° |
+
+The spread is 7.8°, the coach's 2.8°. The sensors give the pitch error to about 2°, so the spread is not a sensing limit. It is control, as with power. Air is still rising (45% → 57.5% → 70% → 75%), so air2 runs on.
+
+#### air2 at 9.1M: why air stalls
+
+40-rep eval: air 75% (new band). Landing error +1.9 ± 10.3°, 87% in band, 2.5% crash. Other skills unchanged.
+
+**Net against the coach** on the net's own airborne steps (40 reps, 4715 steps): the throttle rms difference is 0.43 and the correlation 0.53. The net holds about 0.75 whatever the pitch:
+
+| pitch − θ\* | net throttle | coach throttle |
+|---|---|---|
+| < −10° | 0.68 | 1.00 |
+| −10 to −3° | 0.72 | 1.00 |
+| −3 to +3° | 0.76 | 0.84 |
+| +3 to +10° | 0.78 | 0.80 |
+| > +10° | 0.73 | 0.55 |
+
+**Offline fit** (as for power, on airborne steps): steering mse 0.024 → 0.002, throttle mse 0.161 → 0.147. The throttle does not fit.
+
+**Which part is hidden?** Ridge regression from the net's inputs and memory:
+
+| Part | R² | rmse |
+|---|---|---|
+| pitch − θ\* | 0.97 | 0.030 rad |
+| pitch rate | 0.98 | 0.059 rad/s |
+| takeoff throttle u0 | 0.67 | 0.048 |
+| coach throttle before clipping | 0.91 | 0.23 |
+| coach throttle as clipped | 0.44 | 0.31 |
+
+Every part is visible. The coach's gains (6 on pitch, 2 on rate) multiply the small sensing errors into about ±0.23 of throttle, and the coach sits at the clip much of the time. To the net, the coach's throttle is noisy, and it learns the average. The owner: "no rush to get to the right angle. It's generally pretty smooth in the air". Next: a gentler coach, swept on the new band.
+
+#### A coach the net can copy
+
+Gentler coaches on the new band (FollowOrders, 40 reps):
+
+| kp, kd | pass | crash | landing error | in band |
+|---|---|---|---|---|
+| 2, 0.5 | 47.5% | 2.5% | −4.2 ± 7.2° | 72% |
+| 2, 1 | 82.5% | 2.5% | +3.6 ± 6.0° | 90% |
+| 3, 0.5 | 45% | 7.5% | −4.9 ± 5.6° | 72% |
+| 3, 1 | 75% | 7.5% | +0.8 ± 4.7° | 91% |
+| 4, 1 | 75% | 7.5% | −1.1 ± 4.0° | 88% |
+| 6, 2 | 92.5% | 7.5% | +2.4 ± 2.8° | 100% |
+
+Gentle is worse. The kick off the lip needs a firm answer.
+
+Sensed coach: the same law on the car's own attitude-filter pitch (obs 76) and gyro (obs 4):
+
+| kp, kd | pass | crash | landing error | in band |
+|---|---|---|---|---|
+| 6, 2 | 90% | 7.5% | +2.7 ± 3.4° | 99% |
+| 4, 1 | 77.5% | 7.5% | −0.1 ± 3.9° | 93% |
+
+The sensed coach is nearly as good as the true-state one, and its throttle is a function of what the net sees. With coach_honest=1 the coach now uses it in the air (`lo.sensed_pitch`).
+
+**p49-air3** (seed 11, 8 h) starts from air2 at 9.83M, with the air2 settings and the sensed air coach.
+
+#### air3 at 3M
+
+40-rep eval: air 80%. Other skills: speed 95%, brake 70%, scurve 85%, power 92.5%, other recoveries 92.5–100%.
+
+Air detail: 2.5% crash, landing error +2.4 ± 7.1°, 89% in band.
+
+The net still does not copy the sensed coach's throttle in the air: correlation 0.50, rms 0.38. It holds 0.65-0.78 while the coach goes from 0.65 to 1.0. An offline fit on the sensed coach is running, to tell a coach that cannot be fitted from training that does not fit it.
+
+#### Why the air throttle would not fit: the tanh
+
+The offline fit on the sensed coach also fits slowly: held-out throttle mse 0.187 → 0.154. One jump, step by step (air3 3M, rep 3): the coach asks for +1.00 for most of the flight, because the nose is dropping fast and the rate term saturates it. The net gives 0.80-0.92 and lands −9° and −8°. The copy loss is taken after the actor's tanh. A target at the clip can only be reached at infinity, and the loss's pull fades as the net nears it. So the net stops short of full throttle exactly when the coach wants full throttle.
+
+Fix: `coach_raw=1` takes the coach loss before the tanh, toward atanh of the coach's action clipped to ±0.95. This applies to every coached step, the recoveries included.
+
+**p49-air4** (seed 12, 8 h) starts from air3 at 3.44M, with the air3 settings plus coach_raw=1.
+
+#### air4 at 3M (coach loss before tanh)
+
+40-rep eval: air 82.5%, power 95%. Others: speed 97.5%, brake 77.5%, scurve 80%, other recoveries 90–100%.
+
+Air detail (40 reps): 2.5% crash, landing error +2.7 ± 8.8°, 92% in band. The net now follows the coach's air throttle better: rms 0.38 → 0.30, correlation 0.50 → 0.66.
+
+**Power, 120 reps: 93% pass / 6% crash / 82% low grip.** Before: skills4 6.1M 86 / 62%, skills8 3M 85 / 60%. The same tanh fault held back the power recovery coaching. The coach's counter-steer and lift sit near the clip, and the net could not reach them.
+
+#### air4 at 6.1M: air passes
+
+40-rep eval: **air 90%** (the pass mark), power 95%, yaw kick 97.5%. Others: speed 95%, brake 72.5%, scurve 82.5%, other recoveries 90–100%.
+
+Air detail (40 reps): no crashes, landing error +2.8 ± 7.2°, 94% in band, 87.5% low-grip pass.
+
+120 reps:
+
+| Skill | pass | crash | low-grip pass | before (skills8 3M) |
+|---|---|---|---|---|
+| power | 94% | 4% | 87% | 85 / 60% |
+| yaw kick | 95% | 4% | 89% | 92 / 80% |
+
+Power now equals the honest scripted follower (92.5 / 87%). The weak skill is now braking to a cone: 72.5%, against 98% at p49-skills 6.1M.
+
+Brake detail (40 reps): no crashes. Stop errors have a median of 0.38 m. The 11 misses are mostly just over the 0.5 m mark (0.51–0.67 m), with three at 0.8–1.3 m. The braking is a little loose rather than broken.
+
+Owner, 2026-12-02, on what to straighten to in the air: "Probably track but it could be either or somewhere in between"
+
+Read: the yaw order ψ\* is a heading at landing, measured against the track there. The default is 0 (straight down the track). The racing layer may later give anything from the track direction to the direction of travel.
+
+### Air control: yaw
+
+**Can the car straighten itself in the air?** A scripted test (scratch script airyaw2.py): at the first airborne step the body is turned 10-20° about the vertical, with the velocity kept. The pitch coach drives, and steering in the air is ky·yaw + kr·yaw rate (yaw against the track). 20 reps, about 40 landings each:
+
+| ky, kr | \|skew\| | \|yaw at landing\| | kept |
+|---|---|---|---|
+| 0 (wheels straight) | 15.0° | 13.7° | 0.99 |
+| 4, 0.5 | 14.2° | 6.9° | 0.61 |
+| 6, 0.5 | 14.7° | 6.8° | 0.52 |
+| 8, 1.0 | 14.8° | 5.6° | 0.43 |
+| 12, 1.0 | 14.8° | 6.3° | 0.44 |
+
+The opposite steering sign makes it worse (19-28°). About 9° of the skew comes out, as the owner's "maybe 10-20 deg on a big jump". Taken: ky 8, kr 1. The air coach now steers in the air toward the track's heading, using the gyro's yaw axis (obs 5) for the rate.
+
+- **Trouble `skew`:** at a takeoff on the jump pad, the body is turned 10-20° (velocity kept).
+- **Exam `skew`:** at that landing, \|yaw against the track\| ≤ 10° (`AIR_YAW`), the pitch within the air band, and no crash.
+
+FollowOrders, 40 reps:
+
+| Coach | skew pass | air pass |
+|---|---|---|
+| with the yaw coach | 67.5% | 95% |
+| wheels straight | 10% | 92.5% |
+
+With the yaw coach, 85% of landings are within 10° of yaw. Some skews on small jumps cannot be undone in the time available.
+
+**p49-air5** (seed 13, 8 h) starts from air4 at 6.64M with the yaw coach and skew troubles (trouble_w power:3, skew:6). Other settings as air4. At step 0: air 82.5%, skew 5%.
+
+#### air5 at 3M, and the skew redone without a teleport
+
+air5 at 3M: air 87.5%, skew 27.5% (yaw at landing: median 12.8°, 13% within 10°). scurve fell to 67.5%.
+
+Probe: the net's inputs and memory give the yaw against the track in the air only to 3.7° (R² 0.93). At ky 8 that is about ±0.5 of steering noise, the same fault as the true-pitch coach. A sensed coach on a linear yaw readout from the obs (held-out rmse 5.3°) was worse: skew 27.5%, and air fell to 60%.
+
+The deeper fault was in the trouble. It turned the body at takeoff by teleport, so the gyro never felt the turn. That breaks the earlier "no mid-drive teleport" decision. Redone: **skew is a yaw-rate kick on the kicker's face, about 0.1 s before the lip**, so the car takes off turned and still turning, and the gyro feels all of it. Kick size, FollowOrders, 40 reps:
+
+| Kick (rad/s) | coach | skew pass | crash | yaw ≤ 10° | median yaw |
+|---|---|---|---|---|---|
+| 2-3.5 | yaw coach | 87.5% | 5% | 97% | 1.7° |
+| 2-3.5 | wheels straight | 82.5% | 2.5% | 82% | 4.8° |
+| 4-6 | yaw coach | 52.5% | 17.5% | 65% | 4.2° |
+| 4-6 | wheels straight | 32.5% | 12.5% | 33% | 14.2° |
+| 6-9 | yaw coach | 20% | 62.5% | 25% | 13.0° |
+| 6-9 | wheels straight | 7.5% | 57.5% | 10% | 25.5° |
+
+Taken: 4-6 rad/s (`SKEW_KICK`). Without steering, the car lands about 14° off, the owner's "10-20 deg on a big jump", and the yaw coach takes most of it out. The coach's 52.5% is the reference for this exam, not 90%.
+
+air5 was stopped. **p49-air6** (seed 14, 8 h) starts from air4 at 6.64M with the new skew (the yaw coach steers on the true yaw). At step 0: air 82.5%, skew 47.5%.
+
+#### air6 at 3M
+
+40-rep eval: air 95%, skew 47.5%. Brake fell to 55% and scurve to 65%. Others: speed 97.5%, power 95%, other recoveries 87.5–100%.
+
+Skew detail (40 reps): 20% crash, median landing yaw 9.0°, 53% within 10°, 0% low-grip pass. The coach's reference is 52.5% pass, 17.5% crash, median 4.2°.
+
+Brake has slid from 98% (p49-skills 6.1M) to 75% and now 55%. With jump:3 the oval pad (speed and brake) is 1/6 of skill practice, where it was 1/3. A container restart stopped air6 at 3.19M. **p49-air7** (seed 15, 8 h) continues from there, with the oval and weave pads weighted back up: `pad_w=jump:3,oval:2,weave:2`.
+
+#### air7 at 3M
+
+40-rep eval: brake 70%, scurve 57.5%, air 95%, skew 45%, power 95%. Others 92.5–100%.
+
+120-rep check on the noisy ones:
+
+| Skill | Pass | Crash | Median score | Low-grip pass |
+|---|---|---|---|---|
+| brake | 70.8% | 0% | 0.36 | 72.7% |
+| scurve | 65.8% | 0% | 0.17 | 72.2% |
+| skew | 51.7% | 16.7% | 8.3° | 26.2% |
+
+Brake is up from 55% (air6 at 3M), still well short of 98%. Skew matches the coach's 52.5% / 17.5% crash, though its median landing yaw (8.3°) is wider than the coach's 4.2°. Low-grip skew passes for the first time (26%, was 0%).
+
+#### air7 at 6M
+
+40-rep eval: brake 70%, scurve 52.5%, air 95%, skew 50%. Others 90–100%.
+
+| Skill (120 reps) | 3M | 6M |
+|---|---|---|
+| brake | 70.8% | 71.7% |
+| scurve | 65.8% | 54.2% |
+| skew | 51.7% (16.7% crash) | 54.2% (15% crash, low grip 36%) |
+
+Brake stopped climbing. The exam now records the signed stop error (stop − cone). Every brake miss is an overshoot (60 reps):
+
+| Driver | Pass | Stop error p10 / p50 / p90 |
+|---|---|---|
+| FollowOrders (coach) | 93% | +0.11 / +0.18 / +0.36 m |
+| air4 6.6M (air6 step 0) | 58% | +0.24 / +0.42 / +0.90 m |
+| air7 6M | 72% | +0.20 / +0.41 / +0.88 m |
+
+The slide happened during the air4 run, before the pad rebalance. Braking to a stop is learned by RL alone (the coach only steps in on trouble and in the air). The net now brakes late, while the coach stops a bit long but within 0.5 m.
+
+Owner's choice (2026-12-04), from the options offered: coach the braking ("Coach braking"), over more RL-only oval practice or a reward change.
+
+The coach on wheel speeds (as the net senses it) brakes as well as the true-speed one: 93% pass, stop error +0.12 / +0.20 / +0.38 m (60 reps). New option `coach_brake=1`: on the oval brake drill, steps where the order is below the speed (or a stop) are coached (own 2). air7 had run to 6.39M when a worker restart stopped it. **p49-air8** (seed 16, 8 h) continues from there with the same settings plus `coach_brake=1`.
+
+#### air8 at 3M
+
+40-rep eval: **brake 90%**, scurve 60%, air 95%, skew 42.5%. Others 90–100%.
+
+| Skill (120 reps) | air7 6M | air8 3M |
+|---|---|---|
+| brake | 71.7% | **94.2%** (low grip 95.5%) |
+| scurve | 54.2% | 69.2% |
+| skew | 54.2% | 46.7% (15% crash) |
+
+Brake stop error is now +0.10 / +0.20 / +0.42 m (p10 / p50 / p90), the coach's own spread. Coaching the stop fixed it.
+
+The same fix will not work for S-curves: the wheel-speed coach passes only 10% there (yaw-rate error median 0.35 rad/s, 60 reps). The net reached 100% early by RL, so S-curve tracking is the net's own skill, and it is slipping as practice moves to the jump pad.
+
+#### air8 at 6M
+
+40-rep eval: brake 90%, scurve 65%, air 95%, skew 40%. Others 90–100%.
+
+| Skill (120 reps) | air8 3M | air8 6M |
+|---|---|---|
+| brake | 94.2% | 95.0% (low grip 97.7%) |
+| scurve | 69.2% | 71.7% |
+| skew | 46.7% | 47.5% (17.5% crash, median yaw 8.1°) |
+
+Brake holds. S-curves climb slowly, below 80%. **p49-air9** (seed 17, 8 h) continues from air8 at its last update with the weave pad doubled again: `pad_w=jump:3,oval:2,weave:4`.
+
+#### air9 at 3M
+
+40-rep eval: brake 87.5%, scurve 57.5%, air 87.5%, skew 47.5%. Others 90–100%.
+
+| Skill (120 reps) | air8 6M | air9 3M |
+|---|---|---|
+| brake | 95.0% | 89.2% |
+| scurve | 71.7% | 65.0% |
+| air | — | 90.0% (5.8% crash) |
+
+More weave practice did not help S-curves. The yaw-rate error spread is the same (p10 / p50 / p90: 0.13 / 0.17 / 0.28 rad/s at air8 6M, 0.14 / 0.18 / 0.29 at air9 3M). Failures grow with grip (120 reps by friction): 86% pass below 0.6, 70% at 0.6–0.9, 62% at 0.9–1.2, 29% above 1.2. On high grip the planner's speeds are higher and the bends come faster.
+
+Owner on what limits a real truggy through an S-bend on high grip: "Depending how tight the s is, it's Probably my reaction time and precision. The car can go faster than I can. But the truggy is pretty heavy so I do expect momentum to become as issue at some point and it'll slide until it hits a bump and flips. Not really sure though; that's probably higher than realistic grip"
+
+The race gate draws grip 0.55–1.25, so friction above 1.2 is the top edge of the range. The pass line (yaw-rate error RMS ≤ 0.2 rad/s) is the same at every speed, so it is stricter on high grip, where the planner's speeds and yaw rates are higher. By the owner's account the limit there is the driver's precision, which here is the net's.
+
+Owner's choice (2026-12-04), from the options offered: "Move on, track S": keep S-curves as a watched skill and move to combining skills on drill pads with jumps, then the racing layer. On the S-curve pass line: "In reality I would allow down to something I could do, which the car might learn in race training"
+
+The lower layer for what follows is air8 at 6.09M (brake 95%, scurve 72%, skew 47.5%, air 95% on 40 reps). air9 was stopped. The intentional-slide order (β*) from the skill plan is not done; it is noted here to come back to if the racer needs it.
+
+### Combine: the racing layer on drill pads with jumps (`runs/p49-combine`, `sdc/phase47/upper.py --set pads=1`)
+
+- **Pads:** the dog bone and four cone pads (`drillpad.py`) with jumps: one on each dog-bone straight, one on the four-cone straightaway, the race loops' kinds and sizes (`drillpad.add_jumps`, shared with the skill jump pad). Training on 2000 seeds (`TRAIN_JUMP`); the exam is 20 fixed pads × 3 starts, gate range, scored by the race formula (20 × median lap + 20 × crash rate × 7 s).
+- **Upper (racing layer):** sensors only, its own GRU memory; on the ground it gives the speed and turn orders. In the air the lower layer flies itself on its θ* order (the ground's slope at the landing); the upper's output is ignored there.
+- **Lower:** air8 at 6.09M, frozen.
+- **Learning:** PPO from the start (no copy phase), reward as E7 (progress, crash −200, finish +50). The teacher fades: its ground orders as a copy loss beside PPO, weight 1 falling to 0 by 6M steps.
+
+References on the 20 exam pads (60 runs):
+
+| Driver | Finished | Median lap | Race |
+|---|---|---|---|
+| Teacher (truggy3, noisy as in the race gate) | 58 | 17.39 s | 352.5 s |
+| Lower (air8 6M) on the teacher's orders | 59 | 17.34 s | 349.1 s |
+
+The skill layer already matches the teacher on the teacher's own orders. The racing layer has to find better orders than the teacher's.
+
+#### combine at 3M
+
+Exam: 23/60 finished, median lap 18.6 s, race 458.3 s (teacher 352.5 s). Training laps finished went 0% (to 1.5M) → 15% (2.7M) → 32% (2.95M); the copy error on the teacher's orders fell 0.30 → 0.09. The teacher's weight is now 0.5.
+
+#### combine at 6M (teacher faded out)
+
+Exam: **51/60 finished, median lap 16.82 s** (teacher 17.39 s), race 357.4 s (teacher 352.5 s). The racing layer laps 0.57 s faster than the teacher but crashes 15% of runs (teacher 3%), which costs it the race. All 9 crashes are off the lane, most 12–17 s into the lap, at grip 0.56–1.23. Two four-cone pads hold 5 of them (910007: 3 starts, 910015: 2). Training laps finished: 66% at 3.9M, 89% at 4.9M, 91% at 5.9M.
+
+#### combine at 9.1M: beats the teacher on the pads
+
+Exam: **52/60 finished, median lap 16.37 s, race 346.1 s** (teacher 58/60, 17.39 s, 352.5 s). Faster by 1.0 s a lap, with 13% crashes against the teacher's 3%. Training laps finished 88%.
+
+On the race track, unchanged (the 150 selection runs, gate range, lower flying the air): **40/150 finished, median lap 30.35 s, race 709.7 s** (teacher 579.5 s). 109 runs went off the lane. The pads do not carry over to the track on their own: the owner's prediction for step 1 ("it can learn to do both drills but it won't transfer that to the track") holds for the racing layer too.
+
+Next, as planned (2026-11-30, "the track: RL with the teacher removed, or its weight small"): race the track by RL from the combine run's racing layer, no teacher. New options in `upper.py`: `init` (start from a resume.pt) and `air=1` (the lower flies the air on the track too).
+
+#### combine at 12.2M
+
+Exam: 48/60 finished, median lap 15.72 s, race 342.4 s (teacher 352.5 s). Faster again (1.7 s a lap under the teacher), with 20% crashes. Stopped here.
+
+### Track: the racing layer learns the track by RL (`runs/p49-track`)
+
+From the combine run at 12.2M (upper and critic), no teacher (`coach_w=0`), the lower (air8 6M) flying the air (`air=1`), on the race loops' training split, scored on the 150 selection runs against the teacher's 579.5 s. 12 h.
+
+| Track run | Finished (of 150) | Median lap | Race |
+|---|---|---|---|
+| step 0 (combine 12.2M) | 28 | 29.72 s | 708.3 s |
+| 3M | 58 | 30.25 s | 690.9 s |
+
+Training laps finished: 13% at 1.2M, 20% at 2.5M, 28% at 2.9M. Learning, slowly; crashes are the whole gap (teacher 579.5 s).
+| 6M | 108 | 33.41 s | 707.4 s |
+
+At 6M the racer crashes far less (28% of runs, from 61%) but has slowed down to stay on (lap 33.4 s). Training laps finished: 71%. The usual RL order: first survive, then speed up.
+| 9M | 123 | 34.58 s | 716.8 s |
+
+At 9M the racer finishes as often as the teacher (82%, teacher 81%) but laps 7 s slower (34.6 s, teacher 27.6 s). The reward prices a crash far above the race formula: crash −200 m of progress, about 28 s of driving, where the race formula charges 7 s per crash (and 20 s per second of lap). **p49-track2** (seed 3, 12 h) continues from the track run at its last save with `crash_pen=50`, about 7 s of driving at race speed.
+
+| Track2 run (`crash_pen=50`) | Finished (of 150) | Median lap | Race |
+|---|---|---|---|
+| step 0 (track 9M) | 123 | 34.58 s | 716.8 s |
+| 3M | 106 | 31.89 s | 678.9 s |
+
+At 3M the cheaper crash trades as intended: laps 2.7 s faster, crashes up from 18% to 29%, race 38 s better (678.9 s, teacher 579.5 s). Training laps: 71% finished, 32.3 s.
+| 6M | 83 | 29.86 s | 659.7 s |
+
+At 6M laps are 2 s faster again and crashes up again (45% of runs). Race 659.7 s, 19 s better; teacher 579.5 s. Training laps: 48% finished, 30.5 s.
+
+Track2 6M on the 150 runs, how runs end: 83 finished, 64 off the lane, 2 time limit, 1 stuck. No flips: the cheaper crash makes it run wide.
+| 9M | 91 | 30.60 s | 667.1 s |
+
+At 9M no gain: race 667.1 s (6M 659.7 s). Crashes ease a little (39%), lap a little slower. Track RL looks flat at about 660–680 s, 80–100 s behind the teacher. Training laps: 67% finished, 30.4 s.
+| 12M | 103 | 30.92 s | 662.3 s |
+
+At 12M still flat: race 662.3 s, crashes down to 31%, lap 30.9 s. Training laps: 65% finished, 30.6 s.

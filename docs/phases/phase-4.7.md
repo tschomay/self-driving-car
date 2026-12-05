@@ -1454,3 +1454,6 @@ From the combine run at 12.2M (upper and critic), no teacher (`coach_w=0`), the 
 | 3M | 58 | 30.25 s | 690.9 s |
 
 Training laps finished: 13% at 1.2M, 20% at 2.5M, 28% at 2.9M. Learning, slowly; crashes are the whole gap (teacher 579.5 s).
+| 6M | 108 | 33.41 s | 707.4 s |
+
+At 6M the racer crashes far less (28% of runs, from 61%) but has slowed down to stay on (lap 33.4 s). Training laps finished: 71%. The usual RL order: first survive, then speed up.

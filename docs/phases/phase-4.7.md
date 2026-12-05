@@ -1447,3 +1447,10 @@ Exam: 48/60 finished, median lap 15.72 s, race 342.4 s (teacher 352.5 s). Faster
 ### Track: the racing layer learns the track by RL (`runs/p49-track`)
 
 From the combine run at 12.2M (upper and critic), no teacher (`coach_w=0`), the lower (air8 6M) flying the air (`air=1`), on the race loops' training split, scored on the 150 selection runs against the teacher's 579.5 s. 12 h.
+
+| Track run | Finished (of 150) | Median lap | Race |
+|---|---|---|---|
+| step 0 (combine 12.2M) | 28 | 29.72 s | 708.3 s |
+| 3M | 58 | 30.25 s | 690.9 s |
+
+Training laps finished: 13% at 1.2M, 20% at 2.5M, 28% at 2.9M. Learning, slowly; crashes are the whole gap (teacher 579.5 s).

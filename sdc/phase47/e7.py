@@ -19,6 +19,11 @@ copying, not in what the teacher can see. E7 trains the copy itself on its own d
           loss, so the memory learns to track grip from what the sensors feel. The car drives from the same memory;
           the head itself is used only in training (saved in resume.pt, not in the checkpoints). With grip_coef 0 the
           head is trained on a detached memory: a probe of how much grip the memory already knows (logged grip_mse).
+  practice practice > 0 (owner, 2026-11-28: "Practice lap, free, with memory carried into the race"): each run is
+          1..practice practice laps then the race lap, same loop and physics, memory kept (sdc/phase47/practice.py).
+          Practice laps pay progress only: no crash penalty, no finish bonus; a crash restarts the next lap. Steps
+          under a scripted throttle kick are not the policy's and are left out of the policy loss. The actor gains
+          practice.N_EXTRA inputs and the coach 2 (zero weights to start: the car begins as the starting actor).
 """
 
 from __future__ import annotations
@@ -40,14 +45,17 @@ from sdc.phase4 import my_gru
 from sdc.phase4 import train_rnn as trr
 from sdc.phase46 import common as cm
 from sdc.phase47 import e2_prep
+from sdc.phase47 import practice as pr
 from sdc.phase47 import racer as rc
 from sdc.phase47.lap_chaos import Noisy
 from sdc.phase47.train_residual import env_kw
 
 CFG = dict(workers=4, cars=32, n_steps=256, n_seq_batch=64, n_epochs=4, lr=3e-5, critic_lr=1e-4, gamma=0.995,
            lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, critic_warmup=1_000_000, eval_every=3_000_000,
-           crash_pen=200.0, finish_bonus=50.0, grip_coef=0.0, actor="runs/p47-e5-s0", critic="runs/p47-racer-s1/ckpt/3014656.pt")
+           crash_pen=200.0, finish_bonus=50.0, grip_coef=0.0, practice=0, eval_k=2, slick=0, start="", actor="runs/p47-e5-s0", critic="runs/p47-racer-s1/ckpt/3014656.pt")
 CRASH_PEN, FINISH_BONUS = 200.0, 50.0
+PRACTICE = 0                                         # most practice laps per run (0: no practice laps)
+SLICK = 0                                            # 1: train on real.RANGES["slick"] (half the runs low grip)
 GRIP_I = -3                                          # rc.priv_obs ends with friction, mass, motor
 
 
@@ -60,36 +68,59 @@ def _t(x):
 def _worker(conn, seed, n, courses):
     torch.set_num_threads(1)
     rng = np.random.default_rng(seed)
-    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)), **env_kw(val=False))
+    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)),
+                     **dict(env_kw(val=False), **(dict(dr="slick") if SLICK else {})))
+    ses = [pr.Session() for _ in range(n)]
+    x0s = np.zeros(n)
+    base = [None] * n
 
-    def reset(c):
-        return c.reset(x0=float(rng.uniform(-0.3, 0.3)))
+    def reset(i, c):
+        x0s[i] = float(rng.uniform(-0.3, 0.3))
+        base[i] = c.reset(x0=x0s[i])
+        ses[i].start(int(rng.integers(1, PRACTICE + 1)) if PRACTICE else 0)
 
-    obs = np.stack([reset(c) for c in b.cars])
+    def ob(i):
+        return np.concatenate([base[i], ses[i].extra()]) if PRACTICE else base[i]
+
+    def pv(i, c):
+        return np.concatenate([rc.priv_obs(c), ses[i].priv()]) if PRACTICE else rc.priv_obs(c)
+
+    for i, c in enumerate(b.cars):
+        reset(i, c)
     while True:
         cmd, act = conn.recv()
         if cmd == "close":
             return
         if cmd == "obs":
-            conn.send((obs, np.stack([rc.priv_obs(c) for c in b.cars])))
+            conn.send((np.stack([ob(i) for i in range(n)]), np.stack([pv(i, c) for i, c in enumerate(b.cars)])))
             continue
         rew = np.zeros(n, np.float32)
-        term, trunc = np.zeros(n, bool), np.zeros(n, bool)
-        tpriv = np.zeros((n, rc.OBS_DIM), np.float32)
+        term, trunc, own = np.zeros(n, bool), np.zeros(n, bool), np.ones(n, bool)
+        tpriv = np.zeros((n, rc.OBS_DIM + (2 if PRACTICE else 0)), np.float32)
         eps = []
         for i, c in enumerate(b.cars):
-            rew[i], term[i], trunc[i], reason = c.step(act[i], 0.0, b.max_steps, 0.0, FINISH_BONUS)
-            if term[i] and reason != "finished":
+            se = ses[i]
+            practice = se.practice
+            a, own[i] = se.act(act[i], base[i])
+            r, te, tr, reason = c.step(a, 0.0, b.max_steps, 0.0, 0.0 if practice else FINISH_BONUS)
+            base[i] = c.obs()
+            se.after(base[i])
+            if (te or tr) and practice:      # a practice lap ended: free; the next lap starts, memory kept
+                se.lap_over()
+                base[i] = c.reset(c.course.seed, x0=x0s[i])
+                rew[i] = r
+                continue
+            rew[i], term[i], trunc[i] = r, te, tr
+            if te and reason != "finished":
                 rew[i] -= CRASH_PEN
-            if term[i] or trunc[i]:
-                tpriv[i] = rc.priv_obs(c)
+            if te or tr:
+                tpriv[i] = pv(i, c)
                 ep = c.summary(reason)
                 eps.append(dict(finished=bool(ep["finished"]), l=int(ep["l"]), reason=reason))
-                obs[i] = reset(c)
-            else:
-                obs[i] = c.obs()
-        priv = np.stack([rc.priv_obs(c) for c in b.cars])
-        conn.send((obs, priv, rew, term, trunc, tpriv, eps))
+                reset(i, c)
+        obs = np.stack([ob(i) for i in range(n)])
+        priv = np.stack([pv(i, c) for i, c in enumerate(b.cars)])
+        conn.send((obs, priv, rew, term, trunc, tpriv, eps, own))
 
 
 class Vec(rc.Vec):
@@ -103,6 +134,14 @@ class Vec(rc.Vec):
             self.pipes.append(a)
             self.procs.append(p)
         self.n = workers * cars
+
+    def step(self, act):
+        k = len(act) // len(self.pipes)
+        for w, p in enumerate(self.pipes):
+            p.send(("step", act[w * k:(w + 1) * k]))
+        r = [p.recv() for p in self.pipes]
+        cat = [np.concatenate([x[i] for x in r]) for i in range(6)]
+        return (*cat, [e for x in r for e in x[6]], np.concatenate([x[7] for x in r]))
 
 
 # ---- the networks ----------------------------------------------------------------------------------------------
@@ -140,9 +179,10 @@ def score(path, obs_dim, procs=4, passes=2):
 # ---- training ----------------------------------------------------------------------------------------------------
 
 def train(out, seed=7, hours=9.0, **over):
-    global CRASH_PEN, FINISH_BONUS
+    global CRASH_PEN, FINISH_BONUS, PRACTICE, SLICK
     cfg = {**CFG, **over}
-    CRASH_PEN, FINISH_BONUS = cfg["crash_pen"], cfg["finish_bonus"]          # read by the forked workers
+    CRASH_PEN, FINISH_BONUS, PRACTICE = cfg["crash_pen"], cfg["finish_bonus"], cfg["practice"]   # read by the workers
+    SLICK = cfg["slick"]
     out = Path(out)
     (out / "ckpt").mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
@@ -155,6 +195,10 @@ def train(out, seed=7, hours=9.0, **over):
     rnet = rc.Net()
     rnet.load_state_dict(torch.load(cfg["critic"]))
     critic.load_state_dict(rnet.critic.state_dict())
+    if PRACTICE:      # widen: the car's notebook inputs, the coach's practice inputs (zero weights)
+        net = pr.widen_actor(net, obs_dim)
+        obs_dim += pr.N_EXTRA
+        critic = pr.widen_critic(critic)
     with torch.no_grad():
         net.log_std.fill_(float(np.log(cfg["std"])))
     grip = nn.Linear(net.H, 1)                       # memory -> the episode's grip (friction), training only
@@ -174,6 +218,17 @@ def train(out, seed=7, hours=9.0, **over):
         log, steps, next_eval = r["log"], r["steps"], r["next_eval"]
         t0 -= r["wall"]
         print("resumed", steps, flush=True)
+    elif cfg["start"]:   # continue a finished run: its checkpoint's actor, its final coach and grip probe; fresh optimiser
+        net.load_state_dict(torch.load(cfg["start"]))
+        r = torch.load(Path(cfg["start"]).parent.parent / "resume.pt", weights_only=False)
+        critic.load_state_dict(r["critic"])
+        grip.load_state_dict(r["grip"])
+        print("started from", cfg["start"], flush=True)
+
+    def evaluate(p):
+        if PRACTICE:
+            return pr.score(p, obs_dim, k=cfg["eval_k"], procs=cfg["workers"])[0]
+        return score(p, obs_dim, procs=cfg["workers"])
 
     def save():
         torch.save(dict(net=net.state_dict(), critic=critic.state_dict(), grip=grip.state_dict(), opt=opt.state_dict(), log=log, steps=steps,
@@ -193,11 +248,11 @@ def train(out, seed=7, hours=9.0, **over):
             p = out / "ckpt" / f"{steps}.pt"
             torch.save(net.state_dict(), p)
             log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0),
-                                     **score(p, obs_dim, procs=cfg["workers"])))
+                                     **evaluate(p)))
             print("eval", log["evals"][-1], flush=True)
             next_eval = steps + cfg["eval_every"]
             save()
-        buf = {k: [] for k in ("obs", "act", "logp", "rew", "done", "val", "h", "start", "priv")}
+        buf = {k: [] for k in ("obs", "act", "logp", "rew", "done", "val", "h", "start", "priv", "own")}
         with torch.no_grad():
             for _ in range(T):
                 x, xp = _t(obs), _t(priv)
@@ -207,7 +262,8 @@ def train(out, seed=7, hours=9.0, **over):
                 d = torch.distributions.Normal(mu, net.log_std.exp())
                 act = d.sample()
                 v = critic(xp).squeeze(-1)
-                obs, priv, rew, term, trunc, tpriv, eps = vec.step(np.tanh(act.numpy()))
+                obs, priv, rew, term, trunc, tpriv, eps, own = vec.step(np.tanh(act.numpy()))
+                buf["own"].append(torch.as_tensor(own.astype(np.float32)))
                 rew = rew.copy()
                 if trunc.any():
                     rew[trunc] += cfg["gamma"] * critic(_t(tpriv[trunc])).squeeze(-1).numpy()
@@ -222,7 +278,7 @@ def train(out, seed=7, hours=9.0, **over):
         rew, done, vals = (torch.stack(buf[k]) for k in ("rew", "done", "val"))
         adv = owner.compute_advantages(rew, vals, done, last, cfg["gamma"], cfg["lam"])     # owner
         ret = adv + vals
-        O, A, LP, ST, P = (torch.stack(buf[k]) for k in ("obs", "act", "logp", "start", "priv"))
+        O, A, LP, ST, P, OWN = (torch.stack(buf[k]) for k in ("obs", "act", "logp", "start", "priv", "own"))
         Hs = torch.stack(buf["h"])                                                         # (T, n_mem, B, H)
         warm = steps <= cfg["critic_warmup"]
         seqs = [(c, i) for c in range(T // L) for i in range(B)]
@@ -245,11 +301,11 @@ def train(out, seed=7, hours=9.0, **over):
                         d = torch.distributions.Normal(mu, net.log_std.exp())
                         logps.append(d.log_prob(A[tk, ii]).sum(-1))
                         g_in = hh[0] if cfg["grip_coef"] > 0 else hh[0].detach()   # 0: a probe of what the memory knows
-                        g_err.append(grip(g_in).squeeze(-1) - P[tk, ii, GRIP_I])
+                        g_err.append(grip(g_in).squeeze(-1) - P[tk, ii, GRIP_I - (2 if PRACTICE else 0)])
                     g_mse = torch.stack(g_err).pow(2).mean()
                     grip_mse.append(float(g_mse))
                     a = adv[tt, i2]
-                    a = (a - a.mean()) / (a.std() + 1e-8)
+                    a = (a - a.mean()) / (a.std() + 1e-8) * OWN[tt, i2]   # kick steps: not the policy's
                     loss = loss + owner.policy_loss(torch.stack(logps, 1).reshape(-1), LP[tt, i2], a,
                                                     cfg["clip"])                                    # owner
                     loss = loss + (cfg["grip_coef"] or 1.0) * g_mse   # with grip_coef 0 only the probe learns
@@ -271,7 +327,7 @@ def train(out, seed=7, hours=9.0, **over):
             save()
     p = out / "ckpt" / f"{steps}.pt"
     torch.save(net.state_dict(), p)
-    log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0), **score(p, obs_dim, procs=cfg["workers"])))
+    log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0), **evaluate(p)))
     print("eval", log["evals"][-1], flush=True)
     save()
     vec.close()

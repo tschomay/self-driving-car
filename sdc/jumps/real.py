@@ -112,6 +112,10 @@ RANGES = dict(
               charge=(0.8, 1.0), servo_s60=(0.06, 0.2), delay=(0.0, 0.045), tilt_p=(-2, 2), tilt_r=(-2, 2),
               noise=(0.5, 2.0), tof_range=(1.5, 4.0)),
 )
+# "slick" (Phase 4.7, owner 2026-11-29: "Go with 1"): the train range, but half the runs draw their grip from the
+# gate range's slick end (0.55-0.8), so a slick landing into a tight corner happens often enough to learn from.
+RANGES["slick"] = dict(RANGES["train"])
+SPLIT = dict(slick=dict(friction=((0.55, 0.8), (0.7, 1.1))))   # u < 0.5: first range, else the second
 
 
 def draw(dr, rng) -> Phys:
@@ -119,7 +123,11 @@ def draw(dr, rng) -> Phys:
     p = Phys()
     for f in fields(Phys):   # always draw every field, so the stream doesn't depend on the range
         u = rng.random()
-        if f.name in rng_:
+        split = SPLIT.get(dr, {}).get(f.name)
+        if split:
+            (lo, hi), u = (split[0], u * 2) if u < 0.5 else (split[1], u * 2 - 1)
+            setattr(p, f.name, float(lo + u * (hi - lo)))
+        elif f.name in rng_:
             lo, hi = rng_[f.name]
             setattr(p, f.name, float(lo + u * (hi - lo)))
     return p

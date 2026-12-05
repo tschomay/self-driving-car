@@ -471,5 +471,5 @@ async function main() {
     console.error(err);
   }
 }
-window.__S = S; window.__view = view;
+window.__S = S; window.__view = view; window.__loadLoop = loadLoop;
 main();

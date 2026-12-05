@@ -1,0 +1,5 @@
+{"car": "phase 4.7 hierarchical racer: upper = p49-track2 at 12.2M steps, lower = p49-air8 at 6.1M steps, air=1",
+ "env": "SDC_REAL=truggy3, sdc.phase47.upper.env_kw(val=True)",
+ "build": "sdc.phase47.upper._make('runs/p49-track2-12m/upper.pt', 80, 'runs/p49-track2-12m/lower.pt', True)",
+ "select_150": {"finished": 103, "runs": 150, "lap_s": 30.92, "race_s": 662.3},
+ "teacher_race_s": 579.5}

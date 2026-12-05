@@ -1460,3 +1460,10 @@ At 6M the racer crashes far less (28% of runs, from 61%) but has slowed down to 
 | 9M | 123 | 34.58 s | 716.8 s |
 
 At 9M the racer finishes as often as the teacher (82%, teacher 81%) but laps 7 s slower (34.6 s, teacher 27.6 s). The reward prices a crash far above the race formula: crash −200 m of progress, about 28 s of driving, where the race formula charges 7 s per crash (and 20 s per second of lap). **p49-track2** (seed 3, 12 h) continues from the track run at its last save with `crash_pen=50`, about 7 s of driving at race speed.
+
+| Track2 run (`crash_pen=50`) | Finished (of 150) | Median lap | Race |
+|---|---|---|---|
+| step 0 (track 9M) | 123 | 34.58 s | 716.8 s |
+| 3M | 106 | 31.89 s | 678.9 s |
+
+At 3M the cheaper crash trades as intended: laps 2.7 s faster, crashes up from 18% to 29%, race 38 s better (678.9 s, teacher 579.5 s). Training laps: 71% finished, 32.3 s.

@@ -21,6 +21,7 @@ export function makeTrack(T) {
   const { nx, ny, x0, y0, cell } = T.hf;
   const hf = new Float32Array(nx * ny);
   for (let q = 0; q < hf.length; q++) hf[q] = T.hf.mm[q] / 1000;
+  const gripMap = T.hf.grip ? Float32Array.from(T.hf.grip, (g) => g / 100) : null;   // worn track (truggy3): grip per cell
   const pts = T.center, n = pts.length, ds = T.ds, L = T.length;
   const heading = T.heading, tx = heading.map(Math.cos), ty = heading.map(Math.sin);
   // stamp each centreline point's neighbourhood; keep the nearest point per cell, then project on its tangent
@@ -46,7 +47,7 @@ export function makeTrack(T) {
   }
   const c = {
     seed: T.seed, length: L, ds, n, pts, tx, ty, heading, kappa: T.kappa, profile: T.profile, bank: T.bank,
-    jumps: T.jumps, whoops: T.whoops, nx, ny, x0, y0, cell, hf, sMap, dMap,
+    jumps: T.jumps, whoops: T.whoops, nx, ny, x0, y0, cell, hf, gripMap, sMap, dMap,
     plateau: T.base + BANK_H,
     sizeX: (nx - 1) * cell, sizeY: (ny - 1) * cell,
     centerX: x0 + (nx - 1) * cell / 2, centerY: y0 + (ny - 1) * cell / 2,

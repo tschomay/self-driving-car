@@ -124,7 +124,7 @@ async function loadLoop(idx) {
   const lp = S.man.loops[idx];
   $('loading').hidden = false; $('loading-msg').textContent = `Building loop ${lp.seed}…`;
   $('card').hidden = true;
-  const [T, raw, rawRival] = await Promise.all([gz(`data/${lp.track}`), gz(`data/${lp.races[S.man.main]}`),
+  const [T, raw, rawRival] = await Promise.all([gz(`data/${lp.track}`), gz(`data/${lp.races[mainOf(lp)]}`),
     S.rivalName && lp.races[S.rivalName] ? gz(`data/${lp.races[S.rivalName]}`) : null]);
   await new Promise((r) => setTimeout(r, 30));
   const c = makeTrack(T);
@@ -144,7 +144,7 @@ async function loadLoop(idx) {
   view.camInit = false;
   buildTimeline();
   buildSheet();
-  $('car-tag').textContent = S.man.cars[S.man.main].label;
+  $('car-tag').textContent = S.man.cars[mainOf(lp)].label;
   $('rival-box').hidden = !S.rival;
   const band = gripBand(S.R.grip);
   $('grip').textContent = gripText(S.R.grip);
@@ -157,7 +157,9 @@ async function loadLoop(idx) {
 // grip bands (training session): low up to 0.78, high above 1.02
 const gripBand = (g) => (g <= 0.78 ? 'low' : g > 1.02 ? 'high' : 'normal');
 const gripText = (g) => `${g.toFixed(2)}${gripBand(g) === 'normal' ? '' : ' ' + gripBand(g)}`;
-const loopName = (lp) => `Loop ${'ABCDEFG'[[...new Set(S.man.loops.map((l) => l.seed))].sort((a, b) => a - b).indexOf(lp.seed)]}${lp.tag === 'low' ? ' · low grip' : ''}`;
+// a loop's own main car (e.g. a test car recorded only on its own loops), else the page's
+const mainOf = (lp = S.man.loops[S.loopIdx]) => lp.main ?? S.man.main;
+const loopName = (lp) => `Loop ${'ABCDEFG'[[...new Set(S.man.loops.map((l) => l.seed))].sort((a, b) => a - b).indexOf(lp.seed)]}${lp.tag === 'low' ? ' · low grip' : ''}${mainOf(lp) !== S.man.main ? ' · ' + S.man.cars[mainOf(lp)].short : ''}`;
 
 function buildTimeline() {
   const R = S.R, T = R.race_time, tr = document.querySelector('#tl .track');
@@ -183,11 +185,11 @@ function seg(el, items, cur, onPick) {
 }
 
 function buildSheet() {
-  const m = S.man, car = m.cars[m.main];
+  const m = S.man, car = m.cars[mainOf()];
   $('sheet-sub').textContent = `${car.label}: ${car.what} ${m.laps} laps per loop; each crash costs ${m.crash_s} s.`;
   seg($('loops'), m.loops.map((lp, i) => ({ v: i, html: `${loopName(lp)}<small>${lp.length.toFixed(0)} m · grip ${gripText(lp.grip)}</small>` })), S.loopIdx,
     (i) => { $('sheet').hidden = true; loadLoop(i); });
-  const rivals = m.rivals.filter((r) => r !== m.main);
+  const rivals = m.rivals.filter((r) => r !== mainOf());
   seg($('rival-seg'), [...rivals.map((r) => ({ v: r, html: m.cars[r].short })), { v: null, html: 'Off' }], S.rivalName,
     (v) => { const keep = S.t; S.rivalName = v; $('sheet').hidden = true; loadLoop(S.loopIdx).then(() => { S.t = keep; }); });
   $('how').innerHTML = m.how;
@@ -343,7 +345,7 @@ function hud(p, t) {
 const e_t = (e) => e.t;
 
 function endCard() {
-  const R = S.R, m = S.man, lp = m.loops[S.loopIdx], car = m.cars[m.main];
+  const R = S.R, m = S.man, lp = m.loops[S.loopIdx], car = m.cars[mainOf(lp)];
   $('card-eyebrow').textContent = `${loopName(lp)} · ${lp.length.toFixed(0)} m · grip ${gripText(lp.grip)} · ${R.lap_times.length} laps`;
   const flying = R.lap_times.slice(1).filter((_, i) => !R.crashLaps.has(i + 1));
   const stats = [
@@ -469,5 +471,5 @@ async function main() {
     console.error(err);
   }
 }
-window.__S = S; window.__view = view;
+window.__S = S; window.__view = view; window.__loadLoop = loadLoop;
 main();

@@ -46,13 +46,15 @@ from sdc.phase47.train_residual import env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.995, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=200.0, finish_bonus=50.0, lower="runs/p49-lower/ckpt/15237120.pt",
-           pads=0, coach_w=0.0, coach_fade=6_000_000)
+           pads=0, coach_w=0.0, coach_fade=6_000_000, air=0, init="")
 # Combine stage (owner, 2026-12-04: "Move on" to putting the skills together on drill pads with jumps, then racing):
 # pads=1: train on the dog bone and four cone pads with jumps (drillpad.TRAIN_JUMP), scored on the 20 exam pads
 #   (EVAL_JUMP, 3 starts, gate range) against the teacher there; the lower layer flies the air itself on its theta*
 #   order (the ground's slope at the landing), the upper's output is ignored while airborne.
 # coach_w: a fading teacher (no copy phase, bc_steps=0): the teacher's ground orders as a copy loss beside PPO, weight
 #   coach_w, falling linearly to 0 by coach_fade steps.
+# air=1: on the track too, the lower flies the air on theta* (pads=1 implies it).
+# init: a resume.pt (upper and critic) to start from, e.g. the combine run's, to race the track from there.
 K_SCALE, V_MID = lo.K_MAX, 6.0
 LOWER_OBS = 80 + lo.N_ORD
 
@@ -127,7 +129,7 @@ def _worker(conn, seed, n, courses, cfg):
     if cfg["pads"]:
         dp.install()
     b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)), **_env(cfg, False))
-    low = Lower(load_lower(cfg["lower"]), n, air=bool(cfg["pads"]))
+    low = Lower(load_lower(cfg["lower"]), n, air=bool(cfg["pads"] or cfg["air"]))
     coach = [Coach() for _ in range(n)]
     base = [None] * n
 
@@ -139,7 +141,7 @@ def _worker(conn, seed, n, courses, cfg):
         reset(i, c)
 
     def out():
-        return (np.stack(base), np.stack([rc.priv_obs(c) for c in b.cars]), np.stack([coach[i](c, bool(cfg["pads"])) for i, c in enumerate(b.cars)]))
+        return (np.stack(base), np.stack([rc.priv_obs(c) for c in b.cars]), np.stack([coach[i](c, bool(cfg["pads"] or cfg["air"])) for i, c in enumerate(b.cars)]))
 
     while True:
         cmd, ups = conn.recv()
@@ -254,9 +256,9 @@ def pad_test(path, obs_dim, lower, procs=3):
     return dict(finished=fin, runs=len(eps), lap_s=lap, race_s=race)
 
 
-def track_test(path, obs_dim, lower, procs=3):
+def track_test(path, obs_dim, lower, procs=3, air=False):
     courses = json.loads(e2_prep.OUT.read_text())["split"]["select"]
-    eps = cm.prun(functools.partial(_make, path, obs_dim, lower), courses, procs=procs, **env_kw(val=True))
+    eps = cm.prun(functools.partial(_make, path, obs_dim, lower, air), courses, procs=procs, **env_kw(val=True))
     race, lap, fin = lo.race_time(eps)
     return dict(finished=fin, runs=len(eps), lap_s=lap, race_s=race)
 
@@ -293,6 +295,11 @@ def train(out, seed=0, hours=12.0, **over):
         log, steps, next_eval = r["log"], r["steps"], r["next_eval"]
         t0 -= r["wall"]
         print("resumed", steps, flush=True)
+    elif cfg["init"]:
+        r = torch.load(cfg["init"], weights_only=False)
+        net.load_state_dict(r["net"])
+        critic.load_state_dict(r["critic"])
+        print("init from", cfg["init"], r["steps"], flush=True)
 
     def save():
         torch.save(dict(net=net.state_dict(), critic=critic.state_dict(), opt=opt.state_dict(), log=log, steps=steps,
@@ -302,9 +309,11 @@ def train(out, seed=0, hours=12.0, **over):
     def evaluate():
         p = out / "ckpt" / f"{steps}.pt"
         torch.save(net.state_dict(), p)
-        test = pad_test if cfg["pads"] else track_test
-        log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0),
-                                 track=test(p, obs_dim, cfg["lower"], cfg["workers"])))
+        if cfg["pads"]:
+            res = pad_test(p, obs_dim, cfg["lower"], cfg["workers"])
+        else:
+            res = track_test(p, obs_dim, cfg["lower"], cfg["workers"], bool(cfg["air"]))
+        log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0), track=res))
         print("eval", log["evals"][-1], flush=True)
 
     vec = Vec(cfg["workers"], cfg["cars"], seed + steps, courses, cfg)

@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import time
 from pathlib import Path
 
@@ -71,6 +72,12 @@ def driver(car):
     if car in (["teacher"], ["base"], ["e4"]):
         pol, env = where._driver(car[0])
         return pol, env, car[0]
+    if (Path(car[0]) / "upper.pt").exists():   # Phase 4.7's two-layer racer (upper.py): upper -> frozen lower, truggy3
+        import os
+        os.environ.setdefault("SDC_REAL", "truggy3")    # before upper.py's imports read it
+        from sdc.phase47 import upper
+        d = Path(car[0])
+        return upper._make(str(d / "upper.pt"), 80, str(d / "lower.pt"), True), upper.env_kw(val=True), d.name
     pol = Ensemble(tuple(car))
     meta = json.loads((Path(car[0]) / "metrics.json").read_text())
     env = meta.get("env46") or where.env_kw(val=True)     # the car's own sim (e.g. the full-size truggy), not SDC_REAL
@@ -211,8 +218,11 @@ def race(car, seed, phys_seed=0, laps=LAPS, log=print, dr="keep"):
 
 def track(seed):
     """The loop for the viewer: centreline, jumps, and the terrain (cropped to the track, every other cell)."""
+    from sdc.jumps import real as rl
+    from sdc.jumps import surface
     c = lp.make(seed)
-    hf = c.hfield() * lp.ZMAX
+    real = rl.switches(os.environ.get("SDC_REAL", "truggy"))
+    hf = surface.terrain(c, real) * lp.ZMAX         # with the braking bumps on truggy3, as the car drives it
     step = 2
     pad = lp.STRIP + 4.0
     lo, hi = c.center.min(0) - pad, c.center.max(0) + pad
@@ -221,6 +231,9 @@ def track(seed):
     ix0, iy0 = max(ix0, 0), max(iy0, 0)
     sub = hf[iy0:iy1 + 1:step, ix0:ix1 + 1:step]
     ny, nx = sub.shape
+    grip = None
+    if "groove" in real:   # the worn surface's grip map (percent): the packed racing line and the loose dirt off it
+        grip = np.rint(surface.get(c).grip[iy0:iy1 + 1:step, ix0:ix1 + 1:step] * 100).astype(np.int32).ravel().tolist()
     stride = 4   # centreline every 0.2 m
     return dict(seed=seed, length=round(c.length, 3), ds=lp.DS * stride, drive_w=lp.DRIVE_W, bank_w=lp.BANK_W,
                 bank_h=lp.BANK_H, base=lp.BASE, start_x=crs.START_X,
@@ -229,7 +242,8 @@ def track(seed):
                 profile=np.round(c.profile[::stride], 4).tolist(), bank=np.round(c.bank[::stride], 4).tolist(),
                 jumps=[j.to_dict() for j in c.jumps], whoops=[round(w, 2) for w in c.whoops],
                 hf=dict(nx=nx, ny=ny, x0=round(-lp.BOX / 2 + ix0 * lp.D, 3), y0=round(-lp.BOX / 2 + iy0 * lp.D, 3),
-                        cell=lp.D * step, mm=np.rint(sub * 1000).astype(np.int32).ravel().tolist()))
+                        cell=lp.D * step, mm=np.rint(sub * 1000).astype(np.int32).ravel().tolist(),
+                        **({"grip": grip} if grip else {})))
 
 
 def _save(obj, path):
@@ -251,7 +265,6 @@ def main():
     ap.add_argument("--dr", default="keep", help="physics range: keep the car's own (gate), or nominal / train / gate")
     a = ap.parse_args()
     if a.sim:
-        import os
         os.environ["SDC_REAL"] = a.sim      # read when the drivers' modules are first imported (in driver())
     out = Path(a.out)
     for seed in a.loops:

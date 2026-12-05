@@ -1431,3 +1431,7 @@ Exam: 23/60 finished, median lap 18.6 s, race 458.3 s (teacher 352.5 s). Trainin
 #### combine at 6M (teacher faded out)
 
 Exam: **51/60 finished, median lap 16.82 s** (teacher 17.39 s), race 357.4 s (teacher 352.5 s). The racing layer laps 0.57 s faster than the teacher but crashes 15% of runs (teacher 3%), which costs it the race. All 9 crashes are off the lane, most 12–17 s into the lap, at grip 0.56–1.23. Two four-cone pads hold 5 of them (910007: 3 starts, 910015: 2). Training laps finished: 66% at 3.9M, 89% at 4.9M, 91% at 5.9M.
+
+#### combine at 9.1M: beats the teacher on the pads
+
+Exam: **52/60 finished, median lap 16.37 s, race 346.1 s** (teacher 58/60, 17.39 s, 352.5 s). Faster by 1.0 s a lap, with 13% crashes against the teacher's 3%. Training laps finished 88%.

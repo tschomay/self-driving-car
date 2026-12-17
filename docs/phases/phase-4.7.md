@@ -1544,3 +1544,20 @@ At 3M laps are 1.7 s faster and race 27 s better, but the corner profile (60 tra
 - **Then:** E7 (RL on the copy itself, privileged critic from the racer) with the map (`e7.py --set map=1`, new), crash 50.
 - **Copy result:** 36/60 validation runs finished, greedy, after 16 rounds (E5's copies: 40 and 31 on `truggy2`). Copy error 0.038.
 - **E7 with the map (`runs/p50-e7`, seed 0, 24 h, 2 workers × 32 cars):** at step 0 (the copy itself, 2 noisy passes of 150 selection runs) 74 and 92 finished, lap **24.2 s**, race estimate **546.5 s**, against the teacher's 579.5 s and P1's best 624 s. It keeps the racer's speed. It finishes 55% of runs (the racer about 80%).
+
+**The copy's line (60 traces, greedy, same runs as the review table):**
+
+| | Teacher | RL racer (privileged) | Two layers (track2 12M) | **P3 copy (sensors + map)** |
+|---|---|---|---|---|
+| Finished (of 60) | 46 | 47 | 38 | 42 |
+| Median lap | 27.57 s | 24.70 s | 31.04 s | **24.43 s** |
+| Swerves a second | 0.06 | 0.06 | 0.84 | 0.17 |
+| Sustained wrong-way steer before a turn | 36% | 20% | 78% | 37% |
+| Steering change a step | 0.095 | 0.049 | 0.160 | 0.084 |
+| Steering reversals a second | 8.4 | 5.4 | 12.8 | 8.5 |
+| Toward the inside at entry / apex / exit (m) | 0.00 / −0.03 / −0.01 | 0.37 / 0.51 / −0.29 | 0.02 / 0.10 / −0.11 | 0.31 / 0.51 / −0.36 |
+
+Corner profile (mean over 253 turns, metres toward the inside): the copy moves in from 9 m before the turn, peaks 0.58 m inside at the turn, and is 0.33 m out at +8 m. The racer: 0.55 m and 0.27 m out, on the same distances. Speed into the turn: 7.35 m/s at −7 m, 5.63 at +3 m (racer 7.46, 5.48).
+
+- **What it shows:** a sensors-only car drives the racing line once it knows where the turns are. Its line is the line the privileged racer found by RL from progress reward alone. The two-layer car's racing layer never saw a turn before it was in it, so it held the centre.
+- It is smoother than the teacher (steering changes 0.084 a step against 0.095) and swerves a fifth as often as the two-layer car. It is not yet as smooth as the racer (0.049).

@@ -1525,3 +1525,20 @@ Average path through a corner (sign-normalised so + is the inside; d = metres fr
 - **Question:** given the track ahead, does the racing layer learn a line and stop swerving, through the same skill layer?
 - **Setup:** track2's racing layer at 12.3M (zero weights on the new inputs), with the true curvature of the track at 0, 1, 2, 3, 4.5, 6, 8, 10 and 13 m ahead (`upper.py --set preview=1`). Everything else as track2: skill layer air8 6M flying the air, no teacher, crash 50, 2 workers, 20 h.
 - **If it works,** P2 gives the same look-ahead the sensors-only way: the car's own out-lap map read at its own odometer, as in E3 (`--set preview=2`, maps from `python -m sdc.phase47.p50_maps`). A race is 20 laps of one loop, and a driver learns the track in practice.
+
+**Running two runs at once ran out of memory** (two P1 restarts): a 64-car worker on the worn track holds about 3.4 GB (each car's track model and surface). Both runs now use 2 workers × 32 cars, and `SDC_SURF_CACHE=16` (new: surfaces kept per process, default 64, no change in behaviour).
+
+| P1 (true look-ahead) | Finished (of 150) | Median lap | Race |
+|---|---|---|---|
+| step 0 (track2 12.3M) | 102 | 30.34 s | 651.6 s |
+| 3M | 95 | 28.64 s | 624.1 s |
+
+At 3M laps are 1.7 s faster and race 27 s better, but the corner profile (60 traces) is unchanged: still the centre line in (+0.08 m at the turn), still wide on the exit (−0.43 m at +6 m), the turn order still peaks after the turn starts, swerves 0.71 a second (0.84 before). It drives faster everywhere rather than using the look-ahead to place the car.
+
+**P2 (own map, `runs/p50-map`)** at 3M: 87/150, 29.48 s, 648.4 s (start 651.6 s). Stopped at 4.9M to free its cores: it repeats P1 with a noisier map and is behind it.
+
+### P3: copy the RL racer onto a sensors-only car that knows the track (`runs/p50-copy-s0`)
+
+- **Why:** the RL racer (privileged) already found a smooth line by itself (table above). E5 copied an RL racer onto sensors and kept its speed but not its corners, because the copy couldn't see a corner coming. Now the copy gets its own out-lap map, so it has what it needs to place the car before the turn.
+- **Setup:** E5's recipe (`bc_loop --truggy --rounds 16 --expo 0.4`) with `--map` (truggy3 out-lap maps for the 181 training loops at start 0 and the 20 validation loops: `python -m sdc.phase47.p50_maps`; 59 of 60 validation out-laps finished) and `--teacher-racer runs/p49-racer/ckpt/15794176.pt`. The 50 selection loops stay out of training.
+- **Then:** E7 (RL on the copy itself, privileged critic from the racer) with the map (`e7.py --set map=1`, new), crash 50.

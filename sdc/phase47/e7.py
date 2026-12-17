@@ -52,11 +52,20 @@ from sdc.phase47.train_residual import env_kw
 
 CFG = dict(workers=4, cars=32, n_steps=256, n_seq_batch=64, n_epochs=4, lr=3e-5, critic_lr=1e-4, gamma=0.995,
            lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, critic_warmup=1_000_000, eval_every=3_000_000,
-           crash_pen=200.0, finish_bonus=50.0, grip_coef=0.0, practice=0, eval_k=2, slick=0, start="", actor="runs/p47-e5-s0", critic="runs/p47-racer-s1/ckpt/3014656.pt")
+           crash_pen=200.0, finish_bonus=50.0, grip_coef=0.0, practice=0, eval_k=2, slick=0, start="", map=0, actor="runs/p47-e5-s0", critic="runs/p47-racer-s1/ckpt/3014656.pt")
 CRASH_PEN, FINISH_BONUS = 200.0, 50.0
 PRACTICE = 0                                         # most practice laps per run (0: no practice laps)
 SLICK = 0                                            # 1: train on real.RANGES["slick"] (half the runs low grip)
 GRIP_I = -3                                          # rc.priv_obs ends with friction, mass, motor
+MAP = 0     # 1 (2026-12-17, P3): the car's own out-lap map of the turns as 9 more inputs (env turn_map, p50_maps.py);
+            # training starts snap to the mapped starts, and each worker keeps its own share of the loops (worn track)
+
+
+def ekw(val):
+    kw = dict(env_kw(val=val), **(dict(dr="slick") if SLICK and not val else {}))
+    if MAP:
+        kw["turn_map"] = f"runs/p50-maps-{'select' if val else 'train'}.json"
+    return kw
 
 
 def _t(x):
@@ -68,14 +77,13 @@ def _t(x):
 def _worker(conn, seed, n, courses):
     torch.set_num_threads(1)
     rng = np.random.default_rng(seed)
-    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)),
-                     **dict(env_kw(val=False), **(dict(dr="slick") if SLICK else {})))
+    b = je.JumpBatch(n, seed=seed, courses=list(rng.permutation(courses)), **ekw(False))
     ses = [pr.Session() for _ in range(n)]
     x0s = np.zeros(n)
     base = [None] * n
 
     def reset(i, c):
-        x0s[i] = float(rng.uniform(-0.3, 0.3))
+        x0s[i] = float(rng.choice([-0.3, 0.0, 0.3])) if MAP else float(rng.uniform(-0.3, 0.3))
         base[i] = c.reset(x0=x0s[i])
         ses[i].start(int(rng.integers(1, PRACTICE + 1)) if PRACTICE else 0)
 
@@ -129,7 +137,8 @@ class Vec(rc.Vec):
         self.pipes, self.procs = [], []
         for w in range(workers):
             a, b = ctx.Pipe()
-            p = ctx.Process(target=_worker, args=(b, seed * 100 + w, cars, courses), daemon=True)
+            p = ctx.Process(target=_worker, args=(b, seed * 100 + w, cars, courses[w::workers] if MAP else courses),
+                            daemon=True)
             p.start()
             self.pipes.append(a)
             self.procs.append(p)
@@ -169,27 +178,28 @@ def score(path, obs_dim, procs=4, passes=2):
     courses = json.loads(e2_prep.OUT.read_text())["split"]["select"]
     fin, laps = [], []
     for r in range(passes):
-        eps = cm.prun(functools.partial(_make_student, str(path), obs_dim, r), courses, procs=procs,
-                      **env_kw(val=True))
+        eps = cm.prun(functools.partial(_make_student, str(path), obs_dim, r), courses, procs=procs, **ekw(True))
         fin.append(int(sum(bool(e["finished"]) for e in eps)))
         laps += [e["l"] * 0.02 for e in eps if e["finished"]]
-    return dict(finished_per_pass=fin, mean=float(np.mean(fin)), lap_s=round(float(np.median(laps)), 2))
+    lap = float(np.median(laps)) if laps else float("nan")
+    race = 20 * lap + 20 * (1 - np.mean(fin) / len(courses) / 3) * 7.0   # the race formula (3 starts per loop)
+    return dict(finished_per_pass=fin, mean=float(np.mean(fin)), lap_s=round(lap, 2), race_s=round(float(race), 1))
 
 
 # ---- training ----------------------------------------------------------------------------------------------------
 
 def train(out, seed=7, hours=9.0, **over):
-    global CRASH_PEN, FINISH_BONUS, PRACTICE, SLICK
+    global CRASH_PEN, FINISH_BONUS, PRACTICE, SLICK, MAP
     cfg = {**CFG, **over}
     CRASH_PEN, FINISH_BONUS, PRACTICE = cfg["crash_pen"], cfg["finish_bonus"], cfg["practice"]   # read by the workers
-    SLICK = cfg["slick"]
+    SLICK, MAP = cfg["slick"], cfg["map"]
     out = Path(out)
     (out / "ckpt").mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     t0 = time.perf_counter()
     courses = [int(c) for c in json.loads(e2_prep.OUT.read_text())["split"]["train"]]
-    obs_dim = je.JumpBatch(1, **env_kw(val=False)).obs_dim
+    obs_dim = je.JumpBatch(1, courses=courses[:1], **ekw(False)).obs_dim
     net = load_actor(cfg["actor"], obs_dim)
     critic = rc.Net().critic
     rnet = rc.Net()

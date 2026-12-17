@@ -16,13 +16,14 @@ from pathlib import Path
 import torch
 
 from sdc.jumps import driver as dr
+from sdc.phase46 import common as cm
 from sdc.phase46 import laps
 from sdc.phase46.maps import make_map
 from sdc.phase46.teacher import OUTLAP_TRUGGY, OutLapDriver
 from sdc.phase47 import e2_prep
 from sdc.phase47.full_maps import LADDER
 
-OUT = {k: Path(f"runs/p50-maps-{k}.json") for k in ("train", "select")}
+OUT = {k: Path(f"runs/p50-maps-{k}.json") for k in ("train", "select", "val")}
 TRAIN_STARTS = (-0.3, 0.0, 0.3)
 
 
@@ -41,7 +42,8 @@ def _job(args):
 def main(procs=2):
     split = json.loads(e2_prep.OUT.read_text())["split"]
     for name, courses, starts, d in (("select", split["select"], dr.STARTS, "gate"),
-                                     ("train", split["train"], TRAIN_STARTS, "train")):
+                                     ("train", split["train"], TRAIN_STARTS, "train"),
+                                     ("val", cm.VAL_SEEDS, dr.STARTS, "gate")):   # bc_loop's per-round scores
         if OUT[name].exists():
             continue
         with Pool(procs) as p:

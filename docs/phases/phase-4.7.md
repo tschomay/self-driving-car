@@ -1478,3 +1478,50 @@ At 9M no gain: race 667.1 s (6M 659.7 s). Crashes ease a little (39%), lap a lit
 | 12M | 103 | 30.92 s | 662.3 s |
 
 At 12M still flat: race 662.3 s, crashes down to 31%, lap 30.9 s. Training laps: 65% finished, 30.6 s.
+
+The 12M racer went to the viewer (`car-weights`, `runs/p49-track2-12m`; loops D–F, "P4.7 track2"). Track2 ran on to 12.3M and stopped with a container restart.
+
+## Review: why the racing layer isn't racing (2026-12-17)
+
+**Owner, after watching track2 12M:** "Looking at the replay it appears that our car is all over the road. It often gives a sharp correction the wrong way just before or in the corner. Our goal of this work was to use skills to teach the car basic controls and then the track to teach it how to apply those basic controls to race fast and efficient. It seens that the second part isn't happening and we've iterated a ton on it. Can you review where we're at and why it isn't working? Leave me out of the loop for up to the next three days and run whatever experiments you'd like. Try to get a better racer, then teach me what you learned. Remember, a good racer should have smooth controls and a nice racing line. Not because you forced it to, but because it learned that's the best way around a track."
+
+### Measurements (50 Hz traces, 20 selection loops × 3 starts, greedy, truggy3)
+
+Tools: `traces.py`, `analyse.py`, `cprof.py`, `wander.py` (agent scratch; the numbers are recorded here).
+
+| | Teacher | RL racer (privileged, `p49-racer` 15.8M) | Two layers (track2 12M) |
+|---|---|---|---|
+| Finished (of 60) | 46 | 47 | 38 |
+| Median lap | 27.57 s | 24.70 s | 31.04 s |
+| Big swerves per second (0.2 s-averaged steering from < −0.25 to > +0.25 or back within 0.6 s) | 0.06 | 0.06 | **0.84** |
+| Corners with a sustained wrong-way steer in the 1 s before the apex | 36% | 20% | **78%** (its turn orders: 72%) |
+| Steering change per 50 Hz step (mean) | 0.095 | 0.049 | 0.160 |
+| Steering reversals per second (swing > 0.15) | 8.4 | 5.4 | 12.8 |
+| Across the lane, toward the inside of the turn: 5 m before / at the apex / 5 m after | 0.00 / −0.03 / −0.01 m | **0.37 / 0.51 / −0.29 m** | 0.02 / 0.10 / −0.11 m |
+| Speed 5 m before / at the apex | 6.4 / 4.6 m/s | 8.0 / 5.8 m/s | 5.9 / 5.5 m/s |
+
+Average path through a corner (sign-normalised so + is the inside; d = metres from where the turn starts):
+
+| d (m) | −15 | −10 | −5 | −2 | 0 | +2 | +5 | +8 |
+|---|---|---|---|---|---|---|---|---|
+| Teacher, across the lane | 0.01 | −0.04 | 0.03 | 0.03 | 0.01 | −0.06 | −0.09 | −0.03 |
+| RL racer | −0.05 | −0.04 | 0.30 | 0.49 | 0.55 | 0.43 | −0.04 | −0.27 |
+| Two layers | −0.08 | −0.06 | 0.02 | 0.10 | 0.15 | 0.05 | −0.38 | −0.19 |
+| Two layers, turn order (a0) | 0.07 | −0.01 | −0.10 | 0.07 | 0.26 | 0.41 | 0.42 | −0.16 |
+| Teacher, steering | 0.06 | 0.01 | −0.04 | 0.04 | 0.27 | 0.32 | 0.10 | −0.07 |
+| RL racer, steering | 0.05 | −0.01 | −0.02 | 0.05 | 0.14 | 0.17 | 0.09 | −0.01 |
+
+**Is sawing at the wheel costly in the sim?** The teacher with a ±0.2 saw added to its steering every step (49 reversals a second): 45/60 finished (46 without), lap 27.68 s (27.57 s). With ±0.4: 32/60, 27.94 s. A small saw is almost free: the servo's speed limit smooths it before the tyres feel it.
+
+### What this says
+
+1. **The racing line is a knowledge problem, and RL does solve it when it has the knowledge.** The privileged RL racer, which sees the track ahead, moves to the inside 10 m before the turn, holds it to the apex and lets the car run out on the exit. Nobody told it to; it came from progress reward alone. (It does see where the worn track's groove runs: `surface.race_line`, a minimum-curvature line, 0–20 m ahead.) The racing layer sees only its sensors: 1.5–4 m of time-of-flight depth, about half a second at race speed. It cannot know which way the next turn goes, or how sharp it is, until it is in it. It holds the centre line (the safest spot when you don't know which way the road goes), orders its turn after the corner starts (peak at +2 to +5 m), and runs wide on the exit (−0.38 m).
+2. **The wrong-way swerves come from the racing layer's orders, not the skill layer.** Before 72% of corners its turn order points the wrong way first. A car that only learns about a corner as it arrives has learned to swing out and then turn.
+3. **The skill layer saws (12.8 reversals a second), and nothing in the sim makes it stop.** Its drill reward scored only how well it followed orders, and a saw costs almost no time here. Part of it is the racing layer's own jittery orders, which the skill layer follows faithfully.
+4. **The skills did their job.** On the teacher's orders the skill layer races about as the teacher does. The racing layer's failure is not about car control.
+
+### Experiment P1: the racing layer with look-ahead (`runs/p50-preview`)
+
+- **Question:** given the track ahead, does the racing layer learn a line and stop swerving, through the same skill layer?
+- **Setup:** track2's racing layer at 12.3M (zero weights on the new inputs), with the true curvature of the track at 0, 1, 2, 3, 4.5, 6, 8, 10 and 13 m ahead (`upper.py --set preview=1`). Everything else as track2: skill layer air8 6M flying the air, no teacher, crash 50, 2 workers, 20 h.
+- **If it works,** P2 gives the same look-ahead the sensors-only way: the car's own out-lap map read at its own odometer, as in E3 (`--set preview=2`, maps from `python -m sdc.phase47.p50_maps`). A race is 20 laps of one loop, and a driver learns the track in practice.

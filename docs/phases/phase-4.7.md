@@ -1561,3 +1561,7 @@ Corner profile (mean over 253 turns, metres toward the inside): the copy moves i
 
 - **What it shows:** a sensors-only car drives the racing line once it knows where the turns are. Its line is the line the privileged racer found by RL from progress reward alone. The two-layer car's racing layer never saw a turn before it was in it, so it held the centre.
 - It is smoother than the teacher (steering changes 0.084 a step against 0.095) and swerves a fifth as often as the two-layer car. It is not yet as smooth as the racer (0.049).
+
+**P1 at 6M:** 72/150, lap 26.73 s, race 607.4 s (best yet for the two-layer car, but it finishes fewer runs). Traces (60): 26 finished, lap 26.79 s, swerves 0.59 a second, wrong-way steer before a turn 66% (orders 54%). The turn order now starts rising 2 m *before* the turn (it peaked 2–5 m after at 3M), and the car swings 0.18 m out at −13 m. So it has begun to use the look-ahead, but it still has no inside line (+0.06 m at the turn) and runs 0.43 m wide on the exit. Paused at 6.4M (`resume.pt` kept) to free cores for the control below.
+
+**Control: the same copy without the map (`runs/p50-copy-nomap`):** same recipe, same racer, seed 0, no `--map`. If the map is what lets a sensors car drive the line, this copy should drive the centre like E5.

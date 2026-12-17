@@ -1565,3 +1565,12 @@ Corner profile (mean over 253 turns, metres toward the inside): the copy moves i
 **P1 at 6M:** 72/150, lap 26.73 s, race 607.4 s (best yet for the two-layer car, but it finishes fewer runs). Traces (60): 26 finished, lap 26.79 s, swerves 0.59 a second, wrong-way steer before a turn 66% (orders 54%). The turn order now starts rising 2 m *before* the turn (it peaked 2–5 m after at 3M), and the car swings 0.18 m out at −13 m. So it has begun to use the look-ahead, but it still has no inside line (+0.06 m at the turn) and runs 0.43 m wide on the exit. Paused at 6.4M (`resume.pt` kept) to free cores for the control below.
 
 **Control: the same copy without the map (`runs/p50-copy-nomap`):** same recipe, same racer, seed 0, no `--map`. If the map is what lets a sensors car drive the line, this copy should drive the centre like E5.
+- **Control result:** copy error 0.064 at round 15 (with the map 0.038). Final check: 19/60 finished (with the map 36/60). Traces (60, greedy): **14 finished** (with the map 42), lap 25.39 s, swerves 0.17 a second, wrong-way 37%. Corner profile (132 turns, metres toward the inside):
+
+  | Distance to the turn | −10 m | −5 m | 0 | +3 m | +7 m |
+  |---|---|---|---|---|---|
+  | RL racer | −0.04 | 0.30 | 0.55 | 0.29 | −0.23 |
+  | Copy with the map | −0.05 | 0.31 | 0.58 | 0.28 | −0.31 |
+  | Copy without the map | −0.01 | 0.13 | 0.37 | 0.10 | −0.47 |
+
+  Without the map the copy tries the same line but starts it only once the turn is in sight. It is late in, short of the apex, and wide on the exit, and it leaves the lane on most runs. **The map is what lets a sensors-only car drive the line.**

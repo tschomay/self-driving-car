@@ -1574,3 +1574,16 @@ Corner profile (mean over 253 turns, metres toward the inside): the copy moves i
   | Copy without the map | −0.01 | 0.13 | 0.37 | 0.10 | −0.47 |
 
   Without the map the copy tries the same line but starts it only once the turn is in sight. It is late in, short of the apex, and wide on the exit, and it leaves the lane on most runs. **The map is what lets a sensors-only car drive the line.**
+
+**Smoothness at the wheels** (same traces, on the ground; the servo's slew already filters the orders):
+
+| | Order change a step | Wheel-angle change a step | Wheel reversals a second | Yaw-rate change a step |
+|---|---|---|---|---|
+| Teacher | 0.092 | 0.023 | 9.9 | 0.218 |
+| RL racer | 0.050 | 0.018 | 10.0 | 0.188 |
+| Two layers, track2 12M | 0.160 | 0.039 | 17.0 | 0.225 |
+| Two layers, P1 6M | 0.168 | 0.040 | 17.9 | 0.228 |
+| Copy with the map | 0.082 | 0.020 | 11.4 | 0.198 |
+| Teacher + ±0.2 saw | 0.387 | 0.076 | 39.1 | 0.242 |
+
+At the wheels the copy sits between the racer and the teacher. The two-layer car moves its wheels twice as much as either.

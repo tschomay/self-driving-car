@@ -1596,3 +1596,5 @@ At the wheels the copy sits between the racer and the teacher. The two-layer car
 - **Is it the map's error?** The same copy given a perfect map (the true curvature ahead of its true position, in place of its own map) finished **32/60** (own map 42/60), lap 24.69 s, same line. It has learned to read its own map, lag and smoothing included, so a better map alone doesn't help. Its crashes come from the copying, as with every copy before it.
 - **P1 stopped at 9.5M** for good. It learns to use the look-ahead, slowly (604 s at 9M), and the copy route is 70 s ahead.
 - **More copying (`runs/p50-copy32-s1`):** the copy error was still falling at round 16 (0.038). Same recipe with 32 rounds, seed 1.
+- **E7 with the map at 9M:** 92 and 84 finished, lap 23.35 s, **race 524.9 s**: 54.6 s ahead of the teacher on the worn track, 13 s behind the privileged racer (512). Crashes now ease a little too (finished 88 a pass, step 0 83).
+- **Explainer for the owner:** `docs/explainers/racing-line.html` (https://claude.ai/artifact/Q8EQH6YFc93qP5JxeS3NY7).

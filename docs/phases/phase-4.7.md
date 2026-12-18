@@ -1617,3 +1617,12 @@ At the wheels the copy sits between the racer and the teacher. The two-layer car
 Two things change together. **The line:** RL moves the turn-in later and the apex deeper, and the car runs out less on the exit (−0.31 m → −0.09 m at +7 m): a later apex, which is what drivers use to get on the power sooner. Nobody asked for it. **The steering:** wheel movement rises steadily (+45% by 12M) and swerves nearly double.
 
 The sim already randomises the things that make rough steering costly on a real car: servo speed (0.06–0.2 s per 60° in the race range), command delay (0–45 ms) and sensor noise, and races are scored across that range. Test under way: the 12M car with its steering low-passed at race time (`a = α·a_new + (1−α)·a_prev`, α 0.5 and 0.3). If it loses no time, the roughness is noise RL never had a reason to remove. If it loses time, the car is using it.
+- **Low-pass result (12M, 60 traces):**
+
+  | Steering filter | Finished | Lap | Wheel-angle change a step | Swerves a second |
+  |---|---|---|---|---|
+  | none | 38 | 23.04 s | 0.029 | 0.30 |
+  | α 0.5 | 29 | 23.06 s | 0.017 | 0.38 |
+  | α 0.3 | 28 | 23.39 s | 0.011 | 0.39 |
+
+  The car uses its quick corrections. Smoothing them adds lag to its feedback, and it crashes more and swerves *more*. It drives at the edge of grip on a deeper line and holds it there with fast small corrections, the way a driver on the limit does. Smoothness can't be bolted on afterwards. It would have to be learned with the car, and only pays if something in the physics or the race makes rough steering cost time.

@@ -1642,3 +1642,4 @@ The sim already randomises the things that make rough steering costly on a real 
   | 22.8M | 73 78 78 88 81 74 (78.7) | 22.62 s | 519.0 s |
 
   RL plateaued from about 15M: lap 22.6–22.8 s, finishing 79–82 of 150, race 516–520 s. The 2-pass 508.6 s at 21M was a lucky draw. **Best car: 18M, 515.8 s**, 63.7 s ahead of the teacher (579.5) and about 4 s behind the privileged racer (512, a 2-pass score). Sent to car-weights as `runs/p50-e7-18m` (bd306df) with the select and val maps. The replay session has the map car's needs, and a note that `sdc/race/record.py` drops the map after a crash reset (`c.reset(seed, x0=<track position>)` misses the map key and restarts the odometer).
+- **E7 18M traces (60):** 34 finished, lap 22.81 s. Deepest apex yet (0.84 m inside at +1 m; −0.02 m at −5 m: the latest turn-in), 6.57 m/s at the slowest point. Wheel-angle change 0.029, swerves 0.39 a second, wrong-way steer 44%: the same roughness as 12M–15M.

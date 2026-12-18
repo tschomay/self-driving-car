@@ -1,0 +1,190 @@
+<title>Teaching the car to race</title>
+<meta name="claude:search" content="An illustrated explainer of why a simulated RC truggy's learned racing driver was jerky and held the centre of the road, and what fixed it. A top-down corner drawing compares the racing lines of several drivers, with toggles for each, followed by bar charts of race times, a smoothness table and the lessons learned. Also known as a racing-line analysis or experiment write-up.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#e9ebee);--soft:light-dark(#555b63,#a7adb5);
+--line:light-dark(#e3e5e8,#2a2e34);--grass:light-dark(#3f7d3f,#1d3a22);--grass2:light-dark(#4b8c48,#24452a);
+--road:#3a3d42;--road2:#45484e;--kerb:#d62828;--accent:light-dark(#c81e1e,#ff5a4f);
+--two:#ff8a1f;--racer:#ffffff;--copy:#2f9bff;--nomap:#c9a6ff;--teach:#ffd23f;--card:light-dark(#f4f5f7,#1b1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(34px,5.2vw,52px)}h2{font-size:clamp(28px,3.6vw,38px);margin-top:.2em}h3{font-size:22px;margin-top:1.2em}
+p{max-width:68ch;margin:0 0 1em}
+.hero{background:var(--grass);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem)}
+.hero p{color:#eef5ec}
+.hgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:center}
+@media(max-width:860px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 8px}
+.fig b{display:block;font:700 clamp(28px,3.6vw,40px)/1 "Barlow Condensed",sans-serif}
+.fig span{font-size:14px;color:#dfeedd}
+#corner{width:100%;height:auto;display:block;border-radius:8px}
+.tog{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tog button{font:600 15px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:22px;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);color:#fff;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tog button[aria-pressed=false]{opacity:.5}
+.tog button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tog i{width:22px;height:5px;border-radius:3px;display:inline-block}
+.note{font-size:14px;color:#dfeedd;margin-top:8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:10px;margin:14px 0}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;font-size:15px}
+.bar .t{height:30px;background:var(--card);border-radius:4px;position:relative}
+.bar .f{height:100%;border-radius:4px;background:var(--soft);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:600;white-space:nowrap}
+.bar.win .f{background:var(--accent)}.bar.ref .f{background:#8a8f96}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}.bar .t{height:26px}}
+.small{font-size:14px;color:var(--soft)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--soft)}
+tr.hl td{font-weight:600;color:var(--accent)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{background:var(--card);border-radius:10px;padding:16px 18px}
+.step b{font:700 20px "Barlow Condensed",sans-serif;display:block;margin-bottom:4px}
+.lesson{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+.lesson h3{margin-top:0}
+.q li{margin-bottom:.6em;max-width:68ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<section class="band hero"><div class="wrap hgrid">
+<div>
+<h1>The car couldn’t race because it couldn’t see the corner coming</h1>
+<p>The racing layer saw 1.5–4 m of track, about half a second. It couldn’t know which way the next turn went, so it held the centre, turned late and ran wide. That is the swerving you saw in the replay. Give a sensors-only car a map of the turns and copy a driver that found the line on its own, and it drives that line.</p>
+<div class="figs">
+<div class="fig"><b>31.0 → 24.4 s</b><span>median lap, two-layer car → copy with a map</span></div>
+<div class="fig"><b>0.84 → 0.17</b><span>swerves a second</span></div>
+<div class="fig"><b id="bestRace">535 s</b><span>race time; the teacher’s is 579.5 s</span></div>
+</div>
+</div>
+<div>
+<svg id="corner" viewBox="0 0 600 600" role="img" aria-label="Top-down drawing of an average left-hand corner with each driver's line drawn on it"></svg>
+<div class="tog" id="tog"></div>
+<p class="note">The lines are measured: each one is a driver’s mean distance from the centre over about 250 corners (60 runs on the worn track). The corner’s shape is drawn: the average corner’s curvature, stretched to a right angle so it’s easy to read.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div>
+<h2>What you saw, and why</h2>
+<p>You saw the car “all over the road”, often with “a sharp correction the wrong way just before or in the corner”. The traces agree. Before 78% of turns the two-layer car steered the wrong way and held it, against 36% for the teacher. Its steering changed 1.7 times as much each step, and it swerved 14 times as often.</p>
+<p>The skill layer isn’t the cause. Fed the teacher’s orders, it finishes 47 of 60 runs at 27.9 s, as well as the teacher itself. The swerves came from the racing layer’s orders. Its turn order peaked 2–5 m <em>after</em> the turn began: it was reacting to a corner it was already in.</p>
+<p>The privileged RL racer, which sees 20 m of track ahead, does what a good driver does. It moves to the inside about 9 m before the turn, clips the apex 0.55 m inside, and lets the car run out on the exit. Nobody told it to. It found that line from lap progress alone.</p>
+</div>
+<div>
+<h2>Why didn’t RL fix it?</h2>
+<p>RL can only learn what its inputs can show. A line has to start before the turn can be seen. A driver that can’t tell a left from a right ten metres out does best in the middle, and that is what the racing layer learned.</p>
+<p>We gave the racing layer the true track ahead (P1). It did start to use it: by 6M steps its turn order rose 2 m before the turn instead of after. But after 9.5M steps it still had no inside line, and it raced 604 s. RL from scratch finds a line very slowly.</p>
+<p>Smoothness never paid either. A teacher with a ±0.2 saw added to its steering every step finished 45 of 60 runs at 27.68 s, against 46 at 27.57 s without it. The servo smooths the saw away. If sawing is free, nothing will learn to stop doing it.</p>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+<h2>What worked: learn the line where it can be seen, then hand it over</h2>
+<div class="steps">
+<div class="step"><b>1. A racer that sees the track</b>RL with privileged inputs (the track ahead, the true state). From progress reward alone it learns the inside line and a smooth wheel: 512 s.</div>
+<div class="step"><b>2. Copy it onto sensors + a map</b>DAgger copies the racer onto a car with only its sensors, plus its own out-lap map of the turns, read at its odometer. 16 rounds.</div>
+<div class="step"><b>3. RL on the copy</b>PPO on the copy’s own driving, with the racer’s critic, wins back speed the copy lost: 546.5 → <span id="e7s">535.3</span> s so far.</div>
+</div>
+<h3>Race time (20 laps, crashes cost 7 s each)</h3>
+<div class="bars" id="bars"></div>
+<p class="small">Race time = 20 × median lap + 20 × crash rate × 7 s, on the 150 selection runs of the worn track. The privileged racer sees what no real car could; it is the target, not a contender.</p>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div>
+<h2>The map is what gives the line</h2>
+<p>As a control, the same copy was trained without the map: same racer, same recipe, same seed. It tries to drive the racer’s line but starts it only when the turn comes into view. It is late in, short of the apex and wide on the exit, and it leaves the lane on most runs.</p>
+<div class="tbl"><table class="stack"><thead><tr><th>Distance to the turn</th><th>−10 m</th><th>−5 m</th><th>0</th><th>+3 m</th><th>+7 m</th></tr></thead><tbody>
+<tr><td>RL racer</td><td>−0.04</td><td>0.30</td><td>0.55</td><td>0.29</td><td>−0.23</td></tr>
+<tr class="hl"><td>Copy with the map</td><td>−0.05</td><td>0.31</td><td>0.58</td><td>0.28</td><td>−0.31</td></tr>
+<tr><td>Copy without the map</td><td>−0.01</td><td>0.13</td><td>0.37</td><td>0.10</td><td>−0.47</td></tr>
+<tr><td>Two-layer car</td><td>−0.06</td><td>0.02</td><td>0.15</td><td>−0.12</td><td>−0.30</td></tr>
+</tbody></table></div>
+<p class="small">Metres toward the inside of the turn, mean over all corners. Finished of 60: copy with the map 42, without 14, racer 47, teacher 46.</p>
+</div>
+<div>
+<h2>Smooth, without being told</h2>
+<p>No penalty for steering changes was used. The copy is smooth because the line it learned is smooth: it turns in once, early, instead of correcting late. At the wheels it sits between the teacher and the racer.</p>
+<div class="tbl"><table class="stack"><thead><tr><th>Driver</th><th>Wheel-angle change a step</th><th>Swerves a second</th><th>Wrong-way steer before a turn</th></tr></thead><tbody>
+<tr><td>Teacher</td><td>0.023</td><td>0.06</td><td>36%</td></tr>
+<tr><td>RL racer</td><td>0.018</td><td>0.06</td><td>20%</td></tr>
+<tr><td>Two-layer car</td><td>0.039</td><td>0.84</td><td>78%</td></tr>
+<tr class="hl"><td>Copy with the map</td><td>0.020</td><td>0.17</td><td>37%</td></tr>
+</tbody></table></div>
+<p class="small">The racer’s and the copy’s “wrong-way” steer is partly the deliberate swing out before turn-in.</p>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+<h2>What I learned</h2>
+<div class="lesson"><h3>Information comes before learning</h3><p>Months of RL on the racing layer tuned its speed but never its line, because nothing in its inputs said where the turn was going. Before asking why RL won’t learn something, ask whether its inputs could show the answer early enough to act on.</p></div>
+<div class="lesson"><h3>Let the learner that can see do the learning</h3><p>The racing line came from RL, honestly: the privileged racer found it from lap time alone. Copying is how a car that sees less gets that behaviour without having to rediscover it through its narrow window. That is the “not because you forced it to” part: nobody wrote the line or a smoothness rule.</p></div>
+<div class="lesson"><h3>The two layers weren’t the problem, and weren’t the answer</h3><p>The skill layer does its job. But the winning car is a single network that copies the racer’s whole driving. The racing layer gave orders blind, and RL on top of a frozen skill layer learned too slowly, even with the track handed to it.</p></div>
+<div class="lesson"><h3>A copy learns its own map, flaws and all</h3><p>Given a perfect map in place of its own, the copy did worse (32 of 60 finished against 42). It had learned to read the lag and smoothing of the map it trained with. Train and drive with the same inputs.</p></div>
+<div class="lesson"><h3>Copying keeps speed and loses reliability</h3><p>The copy laps as fast as the racer but finishes 55% of runs against about 80%. Small copying errors build up in the corners. RL on the copy is what wins that back; so far it has bought speed, not fewer crashes.</p></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Questions for you</h2>
+<ol class="q">
+<li>The winning car reads a map it made on an out-lap. A real truggy could do the same with its gyro and wheel speed. Is a map fair game for the race, or does it break the “sensors-only” rule as you meant it?</li>
+<li>In the sim, sawing at the wheel costs almost nothing. On your real car, what would it cost: battery, tyre wear, a servo that can’t keep up? Should the sim charge for it?</li>
+<li>The skill layer worked but didn’t make the final car. Do you still want two layers, for example a skill layer under a copied racer, or is one network that drives well enough?</li>
+</ol>
+</div></section>
+
+<script>{
+const D=[-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8,9,10];
+const K=[.04,.04,.04,.05,.04,.04,.04,.05,.06,.06,.07,.06,.05,.04,.07,.12,.18,.19,.16,.11,.08,.07,.07,.08,.07,.05];
+const L=[
+{id:'two',name:'Two-layer car',c:'var(--two)',on:true,y:[-.08,-.08,-.08,-.06,-.06,-.06,-.06,-.05,-.04,-.01,.02,.06,.08,.10,.12,.15,.14,.05,-.12,-.28,-.38,-.38,-.30,-.19,-.09,-.02]},
+{id:'racer',name:'RL racer (sees the track)',c:'var(--racer)',dash:'7 6',on:true,y:[-.05,-.06,-.07,-.08,-.07,-.04,.01,.08,.16,.23,.30,.36,.43,.49,.53,.55,.52,.43,.29,.12,-.04,-.16,-.23,-.27,-.26,-.22]},
+{id:'copy',name:'Copy with a map',c:'var(--copy)',on:true,y:[-.07,-.08,-.09,-.10,-.09,-.05,0,.08,.16,.23,.31,.38,.45,.51,.56,.58,.55,.45,.28,.09,-.09,-.23,-.31,-.33,-.32,-.27]},
+{id:'nomap',name:'Copy without a map',c:'var(--nomap)',on:false,y:[.04,.02,0,0,-.01,-.01,0,.02,.05,.09,.13,.18,.23,.28,.33,.37,.36,.28,.10,-.12,-.31,-.43,-.47,-.46,-.41,-.33]},
+{id:'teach',name:'Teacher',c:'var(--teach)',on:false,y:[.01,0,-.01,-.03,-.04,-.04,-.03,-.02,0,.02,.03,.04,.04,.03,.03,.01,-.02,-.06,-.08,-.10,-.09,-.08,-.06,-.03,0,.03]}];
+const W=1.5, step=.1;
+const lerp=(a,x)=>{const i=Math.max(0,Math.min(D.length-2,Math.floor(x-D[0])));const t=x-D[i];return a[i]+(a[i+1]-a[i])*t};
+const ex=K.map(k=>Math.max(0,k-.04));let tot=0;for(let x=D[0];x<D[D.length-1];x+=step)tot+=lerp(ex,x)*step;
+const sc=(Math.PI/2)/tot;
+const pts=[];let px=0,py=0,th=0;
+for(let x=D[0];x<=D[D.length-1]+1e-9;x+=step){pts.push({x,px,py,th});th+=lerp(ex,x)*sc*step;px+=Math.cos(th)*step;py+=Math.sin(th)*step}
+const all=pts.flatMap(p=>[[p.px-Math.sin(p.th)*3,p.py+Math.cos(p.th)*3],[p.px+Math.sin(p.th)*3,p.py-Math.cos(p.th)*3]]);
+const mnx=Math.min(...all.map(a=>a[0])),mxx=Math.max(...all.map(a=>a[0])),mny=Math.min(...all.map(a=>a[1])),mxy=Math.max(...all.map(a=>a[1]));
+const VW=600,S=(VW-60)/(mxx-mnx),VH=Math.round((mxy-mny)*S+90),ox=VW/2-(mnx+mxx)/2*S,oy=VH/2+(mny+mxy)/2*S;
+const P=(p,off)=>[ox+(p.px-Math.sin(p.th)*off)*S,oy-(p.py+Math.cos(p.th)*off)*S];
+const path=off=>pts.map((p,i)=>(i?'L':'M')+P(p,off).map(v=>v.toFixed(1)).join(' ')).join('');
+const lpath=l=>pts.map((p,i)=>(i?'L':'M')+P(p,lerp(l.y,p.x)).map(v=>v.toFixed(1)).join(' ')).join('');
+const svg=document.getElementById('corner');svg.setAttribute('viewBox',`0 0 ${VW} ${VH}`);svg.style.aspectRatio=`${VW}/${VH}`;
+const tick=x=>{const p=pts.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);const a=P(p,W+.15),b=P(p,W+.65);const t=P(p,W+1.25);return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fff" stroke-width="2" opacity=".7"/><text x="${t[0]}" y="${t[1]}" fill="#fff" font-size="15" text-anchor="middle" dominant-baseline="middle" font-family="Barlow">${x>0?'+':''}${x} m</text>`};
+const draw=()=>{
+svg.innerHTML=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--grass2)"/><stop offset="1" stop-color="var(--grass)"/></linearGradient></defs>
+<rect width="${VW}" height="${VH}" fill="url(#g)"/>
+<path d="${path(0)}" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="${2*W*S+18}" transform="translate(6,8)" stroke-linejoin="round"/>
+<path d="${path(0)}" fill="none" stroke="#fff" stroke-width="${2*W*S+12}" stroke-linejoin="round"/>
+<path d="${path(0)}" fill="none" stroke="var(--kerb)" stroke-width="${2*W*S+12}" stroke-dasharray="14 14" stroke-linejoin="round"/>
+<path d="${path(0)}" fill="none" stroke="var(--road)" stroke-width="${2*W*S}" stroke-linejoin="round"/>
+<path d="${path(.9)}" fill="none" stroke="var(--road2)" stroke-width="${.9*S}" opacity=".6"/>
+<path d="${path(0)}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1.5" stroke-dasharray="4 10"/>
+${[-10,-5,0,5].map(tick).join('')}
+${L.filter(l=>l.on).map(l=>`<path d="${lpath(l)}" fill="none" stroke="${l.c}" stroke-width="5" stroke-linecap="round" ${l.dash?`stroke-dasharray="${l.dash}"`:''}/>`).join('')}
+<text x="${P(pts[pts.length-1],0)[0]}" y="${P(pts[pts.length-1],0)[1]-22}" fill="#fff" font-size="15" text-anchor="middle" font-family="Barlow">exit</text>
+<text x="${P(pts[0],0)[0]+4}" y="${P(pts[0],0)[1]+38}" fill="#fff" font-size="15" text-anchor="start" font-family="Barlow">approach</text>`};
+const tog=document.getElementById('tog');
+tog.innerHTML=L.map(l=>`<button id="t-${l.id}" aria-pressed="${l.on}"><i style="background:${l.c}"></i>${l.name}</button>`).join('');
+tog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=L.find(v=>'t-'+v.id===b.id);l.on=!l.on;b.setAttribute('aria-pressed',l.on);draw()});
+draw();
+const R=[['Two-layer car (track2 12M)',662.3],['Two-layer + true look-ahead (P1 9M)',604.0],['Teacher',579.5,'ref'],['Copy with a map',546.5],['Copy + RL (6M)',535.3,'win'],['RL racer (privileged)',512.0,'ref']];
+const lo=480,hi=680;
+document.getElementById('bars').innerHTML=R.map(r=>`<div class="bar ${r[2]||''}"><div>${r[0]}</div><div class="t"><div class="f" style="width:${((r[1]-lo)/(hi-lo)*100).toFixed(1)}%">${r[1].toFixed(1)} s</div></div></div>`).join('');
+}</script>

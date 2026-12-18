@@ -1603,3 +1603,17 @@ At the wheels the copy sits between the racer and the teacher. The two-layer car
 - **E7 with the map at 12M:** 86 and 83 finished, lap 23.00 s, **race 521.1 s** (racer 512). E7 on the 32-round copy, step 0: 84 and 90, 24.05 s, 539.8 s.
 - **E7 12M traces (60):** 38 finished, lap 23.04 s. **RL changed the line:** the car holds 0.1 m out until 6 m before the turn, then turns in late and deep, 0.80 m inside at +1 m (copy 0.58 m at the turn), and carries 6.35 m/s through the slowest point (copy 5.63). Exit 0.30 m out. **It got rougher:** wheel-angle change 0.029 a step (copy 0.020, racer 0.018), yaw-rate change 0.244 (copy 0.198), swerves 0.30 a second (copy 0.17), wrong-way steer 41%.
 - **What this says:** the race formula pays for speed and charges nothing for rough steering, because in this sim rough steering costs almost nothing (the saw test). So RL buys speed with smoothness. Tracing 3M, 6M and 9M to see the trade along the way.
+
+**E7 along the way (60 traces each, greedy):**
+
+| | Finished | Lap | Wheel-angle change a step | Swerves a second | Toward the inside at −5 m / 0 / +7 m |
+|---|---|---|---|---|---|
+| Copy (step 0) | 42 | 24.43 s | 0.020 | 0.17 | 0.31 / 0.58 / −0.31 |
+| 3M | 29 | 23.84 s | 0.022 | 0.24 | 0.26 / 0.60 / −0.30 |
+| 6M | 38 | 23.65 s | 0.025 | 0.23 | 0.17 / 0.75 / −0.15 |
+| 9M | 40 | 23.11 s | 0.027 | 0.27 | 0.09 / 0.66 / −0.09 |
+| 12M | 38 | 23.04 s | 0.029 | 0.30 | 0.04 / 0.73 / −0.09 |
+
+Two things change together. **The line:** RL moves the turn-in later and the apex deeper, and the car runs out less on the exit (−0.31 m → −0.09 m at +7 m): a later apex, which is what drivers use to get on the power sooner. Nobody asked for it. **The steering:** wheel movement rises steadily (+45% by 12M) and swerves nearly double.
+
+The sim already randomises the things that make rough steering costly on a real car: servo speed (0.06–0.2 s per 60° in the race range), command delay (0–45 ms) and sensor noise, and races are scored across that range. Test under way: the 12M car with its steering low-passed at race time (`a = α·a_new + (1−α)·a_prev`, α 0.5 and 0.3). If it loses no time, the roughness is noise RL never had a reason to remove. If it loses time, the car is using it.

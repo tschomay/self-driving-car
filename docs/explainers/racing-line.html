@@ -64,7 +64,7 @@ tr.hl td{font-weight:600;color:var(--accent)}
 <div class="figs">
 <div class="fig"><b>31.0 → 24.4 s</b><span>median lap, two-layer car → copy with a map</span></div>
 <div class="fig"><b>0.84 → 0.17</b><span>swerves a second</span></div>
-<div class="fig"><b id="bestRace">535 s</b><span>race time; the teacher’s is 579.5 s</span></div>
+<div class="fig"><b id="bestRace">525 s</b><span>race time; the teacher’s is 579.5 s</span></div>
 </div>
 </div>
 <div>
@@ -94,7 +94,7 @@ tr.hl td{font-weight:600;color:var(--accent)}
 <div class="steps">
 <div class="step"><b>1. A racer that sees the track</b>RL with privileged inputs (the track ahead, the true state). From progress reward alone it learns the inside line and a smooth wheel: 512 s.</div>
 <div class="step"><b>2. Copy it onto sensors + a map</b>DAgger copies the racer onto a car with only its sensors, plus its own out-lap map of the turns, read at its odometer. 16 rounds.</div>
-<div class="step"><b>3. RL on the copy</b>PPO on the copy’s own driving, with the racer’s critic, wins back speed the copy lost: 546.5 → <span id="e7s">535.3</span> s so far.</div>
+<div class="step"><b>3. RL on the copy</b>PPO on the copy’s own driving, with the racer’s critic, wins back speed the copy lost: 546.5 → <span id="e7s">524.9</span> s so far.</div>
 </div>
 <h3>Race time (20 laps, crashes cost 7 s each)</h3>
 <div class="bars" id="bars"></div>
@@ -132,7 +132,7 @@ tr.hl td{font-weight:600;color:var(--accent)}
 <div class="lesson"><h3>Let the learner that can see do the learning</h3><p>The racing line came from RL, honestly: the privileged racer found it from lap time alone. Copying is how a car that sees less gets that behaviour without having to rediscover it through its narrow window. That is the “not because you forced it to” part: nobody wrote the line or a smoothness rule.</p></div>
 <div class="lesson"><h3>The two layers weren’t the problem, and weren’t the answer</h3><p>The skill layer does its job. But the winning car is a single network that copies the racer’s whole driving. The racing layer gave orders blind, and RL on top of a frozen skill layer learned too slowly, even with the track handed to it.</p></div>
 <div class="lesson"><h3>A copy learns its own map, flaws and all</h3><p>Given a perfect map in place of its own, the copy did worse (32 of 60 finished against 42). It had learned to read the lag and smoothing of the map it trained with. Train and drive with the same inputs.</p></div>
-<div class="lesson"><h3>Copying keeps speed and loses reliability</h3><p>The copy laps as fast as the racer but finishes 55% of runs against about 80%. Small copying errors build up in the corners. RL on the copy is what wins that back; so far it has bought speed, not fewer crashes.</p></div>
+<div class="lesson"><h3>Copying keeps speed and loses reliability</h3><p>The copy laps as fast as the racer but finishes 55% of runs against about 80%. Small copying errors build up in the corners. RL on the copy is what wins that back. It bought speed first (lap 24.2 → 23.4 s); by 9M steps it was also finishing a few more runs (88 a pass, from 83).</p></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -184,7 +184,7 @@ const tog=document.getElementById('tog');
 tog.innerHTML=L.map(l=>`<button id="t-${l.id}" aria-pressed="${l.on}"><i style="background:${l.c}"></i>${l.name}</button>`).join('');
 tog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=L.find(v=>'t-'+v.id===b.id);l.on=!l.on;b.setAttribute('aria-pressed',l.on);draw()});
 draw();
-const R=[['Two-layer car (track2 12M)',662.3],['Two-layer + true look-ahead (P1 9M)',604.0],['Teacher',579.5,'ref'],['Copy with a map',546.5],['Copy + RL (6M)',535.3,'win'],['RL racer (privileged)',512.0,'ref']];
+const R=[['Two-layer car (track2 12M)',662.3],['Two-layer + true look-ahead (P1 9M)',604.0],['Teacher',579.5,'ref'],['Copy with a map',546.5],['Copy + RL (9M)',524.9,'win'],['RL racer (privileged)',512.0,'ref']];
 const lo=480,hi=680;
 document.getElementById('bars').innerHTML=R.map(r=>`<div class="bar ${r[2]||''}"><div>${r[0]}</div><div class="t"><div class="f" style="width:${((r[1]-lo)/(hi-lo)*100).toFixed(1)}%">${r[1].toFixed(1)} s</div></div></div>`).join('');
 }</script>

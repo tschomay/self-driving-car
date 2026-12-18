@@ -1593,3 +1593,6 @@ At the wheels the copy sits between the racer and the teacher. The two-layer car
 - **E7 with the map at 6M:** 82 and 84 finished, lap 23.64 s, **race 535.3 s** (step 0: 546.5; 3M: 542.0). RL makes it faster; it doesn't yet crash less.
 - **P1 at 9M:** 69/150, lap 26.42 s, race 604.0 s.
 - **Where the copy crashes** (60 traces, before RL): 10 off the lane in turns, 6 on straights, 1 in the air, 1 stuck. In the turns it leaves the lane on the inside as often as on the outside (4 and 7), at 4–5.5 m/s. The racer crashed 13 times, 5 of them in the air.
+- **Is it the map's error?** The same copy given a perfect map (the true curvature ahead of its true position, in place of its own map) finished **32/60** (own map 42/60), lap 24.69 s, same line. It has learned to read its own map, lag and smoothing included, so a better map alone doesn't help. Its crashes come from the copying, as with every copy before it.
+- **P1 stopped at 9.5M** for good. It learns to use the look-ahead, slowly (604 s at 9M), and the copy route is 70 s ahead.
+- **More copying (`runs/p50-copy32-s1`):** the copy error was still falling at round 16 (0.038). Same recipe with 32 rounds, seed 1.

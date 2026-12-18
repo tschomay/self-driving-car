@@ -156,6 +156,7 @@ export class View {
     // low grip reads as damp dirt: darker, a little cooler, with a soft sheen (grip 1.0 and above: unchanged)
     const wet = THREE.MathUtils.clamp((1.0 - (c.grip ?? 1.0)) / 0.45, 0, 1);
     if (wet > 0) { mat.color.setRGB(1 - 0.38 * wet, 1 - 0.36 * wet, 1 - 0.3 * wet); mat.roughness = 0.96 - 0.5 * wet; mat.envMapIntensity = 1 + 1.5 * wet; }
+    if (c.gripMap) mat.vertexColors = true;   // worn track: the grippy racing line darker and packed, loose dirt lighter
     // terrain in chunks, so off-screen parts are culled
     const CH = 48;
     for (let cy = 0; cy < c.ny - 1; cy += CH)
@@ -172,6 +173,16 @@ export class View {
             nor[3 * k] = -hx / n; nor[3 * k + 1] = -hy / n; nor[3 * k + 2] = 1 / n;
             uv[2 * k] = gx / (c.nx - 1); uv[2 * k + 1] = gy / (c.ny - 1);
           }
+        let col = null;
+        if (c.gripMap) {
+          col = new Float32Array(w * h * 3);
+          for (let j = 0; j < h; j++)
+            for (let i = 0; i < w; i++) {
+              const g = c.gripMap[(cy + j) * c.nx + cx + i], k = j * w + i;
+              const f = g >= 1 ? 1 - 3.2 * (g - 1) : 1 + 0.5 * (1 - g);
+              col[3 * k] = f; col[3 * k + 1] = f * (g >= 1 ? 0.97 : 1); col[3 * k + 2] = f * (g >= 1 ? 0.93 : 1);
+            }
+        }
         const idx = new Uint16Array((w - 1) * (h - 1) * 6);
         let t = 0;
         for (let j = 0; j < h - 1; j++)
@@ -183,6 +194,7 @@ export class View {
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         geo.setIndex(new THREE.BufferAttribute(idx, 1));
         const mesh = new THREE.Mesh(geo, mat);
         mesh.receiveShadow = true; mesh.castShadow = q.shadows;

@@ -1587,3 +1587,9 @@ Corner profile (mean over 253 turns, metres toward the inside): the copy moves i
 | Teacher + ±0.2 saw | 0.387 | 0.076 | 39.1 | 0.242 |
 
 At the wheels the copy sits between the racer and the teacher. The two-layer car moves its wheels twice as much as either.
+
+**A container restart (2026-12-18)** stopped E7 at 5.2M and P1 at 8.6M. Both resumed from their last saves.
+
+- **E7 with the map at 6M:** 82 and 84 finished, lap 23.64 s, **race 535.3 s** (step 0: 546.5; 3M: 542.0). RL makes it faster; it doesn't yet crash less.
+- **P1 at 9M:** 69/150, lap 26.42 s, race 604.0 s.
+- **Where the copy crashes** (60 traces, before RL): 10 off the lane in turns, 6 on straights, 1 in the air, 1 stuck. In the turns it leaves the lane on the inside as often as on the outside (4 and 7), at 4–5.5 m/s. The racer crashed 13 times, 5 of them in the air.

@@ -1,0 +1,6 @@
+{"car": "phase 4.7 map car: P3 copy of the RL racer (runs/p50-copy-s0, DAgger, sensors + own out-lap turn map) + E7 PPO, 18.1M steps (runs/p50-e7, seed 0)",
+ "env": "SDC_REAL=truggy3, sdc.phase47.e7.ekw(True) with e7.MAP=1: env_kw(val=True) + turn_map=runs/p50-maps-select.json",
+ "build": "sdc.phase47.e7._make_student('runs/p50-e7-18m/model.pt', obs_dim, seed)  # obs_dim from JumpBatch(..., **ekw(False)).obs_dim",
+ "maps": "the car's own out-lap map per start, keyed '{seed}|{x0:.2f}' (x0 in -0.30, 0.00, 0.30); built by sdc/phase47/p50_maps.py; read at the car's odometer (env turn_map + my_deadreckoning)",
+ "select_150_6_passes": {"finished_per_pass": [88, 80, 82, 81, 83, 80], "runs": 150, "lap_s": 22.63, "race_s": 515.8},
+ "teacher_race_s": 579.5, "privileged_racer_race_s": 512.0}

@@ -1598,3 +1598,5 @@ At the wheels the copy sits between the racer and the teacher. The two-layer car
 - **More copying (`runs/p50-copy32-s1`):** the copy error was still falling at round 16 (0.038). Same recipe with 32 rounds, seed 1.
 - **E7 with the map at 9M:** 92 and 84 finished, lap 23.35 s, **race 524.9 s**: 54.6 s ahead of the teacher on the worn track, 13 s behind the privileged racer (512). Crashes now ease a little too (finished 88 a pass, step 0 83).
 - **Explainer for the owner:** `docs/explainers/racing-line.html` (https://claude.ai/artifact/Q8EQH6YFc93qP5JxeS3NY7).
+- **32-round copy (`runs/p50-copy32-s1`):** copy error 0.029 at round 31 (16 rounds: 0.038). Final check 36/60, as the 16-round copy. Scored like E7 (2 noisy passes of 150): 89 and 85 finished, lap 24.19 s, **542.6 s** (16 rounds: 546.5). More copying helps a little; it doesn't close the gap to the racer.
+- **E7 on the 32-round copy (`runs/p50-e7-c32`, seed 1, 20 h):** a second RL run, from the slightly better copy.

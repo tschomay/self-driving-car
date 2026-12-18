@@ -1626,3 +1626,4 @@ The sim already randomises the things that make rough steering costly on a real 
   | α 0.3 | 28 | 23.39 s | 0.011 | 0.39 |
 
   The car uses its quick corrections. Smoothing them adds lag to its feedback, and it crashes more and swerves *more*. It drives at the edge of grip on a deeper line and holds it there with fast small corrections, the way a driver on the limit does. Smoothness can't be bolted on afterwards. It would have to be learned with the car, and only pays if something in the physics or the race makes rough steering cost time.
+- **E7 with the map at 15M:** 87 and 84 finished, lap 22.72 s, **race 514.6 s**: 64.9 s ahead of the teacher, 2.6 s behind the privileged racer (512), with sensors and its own map only. E7 on the 32-round copy at 3M: 74 and 76, 23.81 s, 546.2 s (step 0 539.8; the early dip E7 s0 also had).

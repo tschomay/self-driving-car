@@ -189,7 +189,8 @@ function buildSheet() {
   $('sheet-sub').textContent = `${car.label}: ${car.what} ${m.laps} laps per loop; each crash costs ${m.crash_s} s.`;
   seg($('loops'), m.loops.map((lp, i) => ({ v: i, html: `${loopName(lp)}<small>${lp.length.toFixed(0)} m · grip ${gripText(lp.grip)}</small>` })), S.loopIdx,
     (i) => { $('sheet').hidden = true; loadLoop(i); });
-  const rivals = m.rivals.filter((r) => r !== mainOf());
+  const lp = m.loops[S.loopIdx];
+  const rivals = (lp.rivals ?? m.rivals).filter((r) => r !== mainOf());   // a test car's loops have their own rivals
   seg($('rival-seg'), [...rivals.map((r) => ({ v: r, html: m.cars[r].short })), { v: null, html: 'Off' }], S.rivalName,
     (v) => { const keep = S.t; S.rivalName = v; $('sheet').hidden = true; loadLoop(S.loopIdx).then(() => { S.t = keep; }); });
   $('how').innerHTML = m.how;

@@ -17,6 +17,7 @@ const CARS = {
   teacher: { label: 'Teacher', short: 'Teacher', what: 'the rule-based driver the sensor cars learn from. It reads the sim\'s true state (its place on the track, speed, attitude), which a real car can\'t.' },
   base: { label: 'Base sensor car', short: 'Base', what: 'Phase 4.6\'s sensor-only students (two GRU networks, averaged), driving from the car\'s own sensors.' },
   e4: { label: 'E4 sensor car', short: 'E4', what: 'Phase 4.7 E4\'s sensor-only students (two GRU networks, averaged), copying the re-tuned teacher.' },
+  p50e7: { label: 'Phase 4.7 map car (E7 18M)', short: 'P4.7 map', what: 'a test car, not the champion: a sensors-only student of the privileged RL racer (the E7 type, like E7c), trained further with RL, that also reads its own out-lap map of the turns: the curvature 0 to 13 m ahead of its dead-reckoned odometer, re-synced at each kicker. After a crash the marshal does not tell it where it is, so its map can be out of step until the next kicker. On the worn track (truggy3).' },
   p49track2: { label: 'Phase 4.7 racer (track2 12M)', short: 'P4.7 track2', what: 'a test car, not the champion: Phase 4.7\'s two-layer racer (an upper network trained 12M steps on the worn track steering a frozen lower driver), on the full-size truggy with the worn surface (a grippy groove on the racing line, braking bumps). Recorded on its own loops from the selection set, against the teacher on the same surface.' },
   e7c: { label: 'E7c sensor car', short: 'E7c', what: 'the champion: a sensors-only student of the privileged RL racer, trained further with RL on its own (Phase 4.7 E7c), on the full-size truggy with the skid chassis. The first sensor car to beat the teacher.' },
   e7: { label: 'E7 sensor car', short: 'E7', what: 'the final car: a sensors-only student of the privileged RL racer, then trained further with RL on its own (Phase 4.7 E7), on the full-size truggy.' },
@@ -46,7 +47,13 @@ for (const l of Object.values(loops)) {
 const list = Object.values(loops).filter((l) => l.track && Object.keys(l.races).length).sort((a, b) => (a.tag > b.tag) - (a.tag < b.tag) || a.seed - b.seed);
 const names = [...new Set(list.flatMap((l) => Object.keys(l.races)))];
 const main = arg('--main', names.find((n) => n !== 'teacher') ?? names[0]);
-for (const l of list) if (!l.races[main]) l.main = Object.keys(l.races).find((n) => n !== 'teacher') ?? 'teacher';
+// loops without the main car (a test car's own loops): the newest test car leads, the others and the teacher are rivals
+const PREF = ['p50e7', 'p49track2'];
+for (const l of list) if (!l.races[main]) {
+  const cand = Object.keys(l.races).filter((n) => n !== 'teacher').sort((a, b) => (PREF.indexOf(a) + 1 || 99) - (PREF.indexOf(b) + 1 || 99));
+  l.main = cand[0] ?? 'teacher';
+  l.rivals = Object.keys(l.races).filter((n) => n !== l.main).sort((a, b) => (b === 'teacher') - (a === 'teacher'));
+}
 const sample = read((list.find((l) => l.races[main]) ?? list[0]).races[main] ?? Object.values(list[0].races)[0]);
 const lows = list.filter((l) => l.tag === 'low');
 const manifest = {

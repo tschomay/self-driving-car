@@ -73,21 +73,37 @@ def driver(car):
         pol, env = where._driver(car[0])
         return pol, env, car[0]
     if (Path(car[0]) / "upper.pt").exists():   # Phase 4.7's two-layer racer (upper.py): upper -> frozen lower, truggy3
-        import os
         os.environ.setdefault("SDC_REAL", "truggy3")    # before upper.py's imports read it
         from sdc.phase47 import upper
         d = Path(car[0])
         return upper._make(str(d / "upper.pt"), 80, str(d / "lower.pt"), True), upper.env_kw(val=True), d.name
+    d = Path(car[0])
+    if (d / "model.pt").exists() and list(d.glob("p50-maps-*.json")):   # Phase 4.7's map car (e7.py MAP=1): truggy3
+        os.environ.setdefault("SDC_REAL", "truggy3")    # before e7.py's imports read it
+        from sdc.phase47 import e7
+        maps = {}
+        for f in sorted(d.glob("p50-maps-*.json")):     # its own out-lap maps of the turns, per loop and start
+            maps.update(json.loads(f.read_text()))
+        env = dict(e7.env_kw(val=True), turn_map=maps)
+        obs_dim = je.JumpBatch(1, courses=[int(next(iter(maps)).split("|")[0])], **env).obs_dim
+        return e7._make_student(str(d / "model.pt"), obs_dim, 0), env, d.name
     pol = Ensemble(tuple(car))
     meta = json.loads((Path(car[0]) / "metrics.json").read_text())
     env = meta.get("env46") or where.env_kw(val=True)     # the car's own sim (e.g. the full-size truggy), not SDC_REAL
     return pol, env, Path(car[0]).name.rsplit("-s", 1)[0]
 
 
-def _reset_at(c, seed, total, phys):
+def _reset_at(c, seed, total, phys, odo=None):
     """Put the car back standing at track position `total` (counting laps), with the race's physics."""
     x0 = (total % c.course.length) - crs.START_X
+    keep = (c.tmap, c.kick_marks) if getattr(c, "turn_map", None) is not None else None
     c.reset(seed, x0=x0)
+    if keep:   # a map car keeps its map (reset() looked it up by this new start, which no map has). Its odometer: the
+        # reading it had at its furthest point on the lane, moved by how far the marshal put it back (`odo`). Not the
+        # reading at the crash: spinning wheels off the lane count metres the car never covered, and the kicker re-sync
+        # only corrects 8 m. As a driver would, the car knows where the marshal set it down.
+        c.tmap, c.kick_marks = keep
+        c.dead.s = odo
     if not c.legacy:
         c.phys = phys
         c._apply_phys()
@@ -124,6 +140,7 @@ def race(car, seed, phys_seed=0, laps=LAPS, log=print, dr="keep"):
     was_air, takeoff = False, None
     crashes = 0
     far = c.state()["x"]   # furthest progress so far (a spun car can go backwards)
+    s_far = c.dead.s if getattr(c, "turn_map", None) is not None else None
     wrong = 0
     dnf = False
 
@@ -152,6 +169,10 @@ def race(car, seed, phys_seed=0, laps=LAPS, log=print, dr="keep"):
                                    s=round(takeoff[1] % L, 2), jump=course.jump_at(takeoff[1]),
                                    lap=len(lap_marks)))
         was_air = c.airborne
+        if st["x"] > far:
+            far = st["x"]
+            if getattr(c, "turn_map", None) is not None:
+                s_far = c.dead.s    # the map car's odometer at its furthest point on the lane (see _reset_at)
         far = max(far, st["x"])
         wrong = wrong + 1 if abs(st["yaw"]) > np.deg2rad(SPUN_DEG) else 0
         if wrong >= SPUN_S / cr.DT and not (term or trunc):
@@ -195,8 +216,9 @@ def race(car, seed, phys_seed=0, laps=LAPS, log=print, dr="keep"):
                 lap0 = total - (total % L)
                 back = lap0 + j.start - RUNUP_M
             back = max(back, total - 25.0)
+            s_far = None if s_far is None else s_far + (back - far)
             far = back
-            _reset_at(c, seed, back, phys)
+            _reset_at(c, seed, back, phys, s_far)
             if hasattr(pol, "reset"):
                 pol.reset(1)
             b._obs[0] = c._obs

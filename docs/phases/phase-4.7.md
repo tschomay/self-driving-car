@@ -1631,3 +1631,14 @@ The sim already randomises the things that make rough steering costly on a real 
 - **E7 at 18M:** 83 and 84 finished, lap 22.64 s, **race 514.9 s** (15M 514.6): the lap still drops, crashes rose a little; flat within noise. **E7 on the 32-round copy at 6M:** 79 and 93, 23.45 s, **528.7 s**, ahead of the first run at 6M (535.3).
 - **E7 on the 32-round copy at 9M:** 83 and 75 finished, lap 23.25 s, **531.3 s** (6M 528.7; the first run at 9M 524.9). Lap still drops; crashes up.
 - **E7 at 21M:** 101 and 85 finished, lap 22.77 s, **race 508.6 s**: ahead of the privileged racer (512) on this score, though the two passes differ by 16 finishes, so 15M–21M need a longer score to rank.
+- **E7 final (22.77M, 24 h):** 77 and 86 finished, 22.66 s, 517.1 s.
+- **Longer score, 6 passes of the 150 selection runs (the 2-pass scores above wobble by ±5 s):**
+
+  | E7 checkpoint | Finished a pass (6 passes) | Lap | Race |
+  |---|---|---|---|
+  | 15M | 83 82 75 77 89 76 (80.3) | 22.76 s | 520.2 s |
+  | **18M** | 88 80 82 81 83 80 (82.3) | 22.63 s | **515.8 s** |
+  | 21M | 80 82 87 79 74 85 (81.2) | 22.64 s | 517.0 s |
+  | 22.8M | 73 78 78 88 81 74 (78.7) | 22.62 s | 519.0 s |
+
+  RL plateaued from about 15M: lap 22.6–22.8 s, finishing 79–82 of 150, race 516–520 s. The 2-pass 508.6 s at 21M was a lucky draw. **Best car: 18M, 515.8 s**, 63.7 s ahead of the teacher (579.5) and about 4 s behind the privileged racer (512, a 2-pass score). Sent to car-weights as `runs/p50-e7-18m` (bd306df) with the select and val maps. The replay session has the map car's needs, and a note that `sdc/race/record.py` drops the map after a crash reset (`c.reset(seed, x0=<track position>)` misses the map key and restarts the odometer).

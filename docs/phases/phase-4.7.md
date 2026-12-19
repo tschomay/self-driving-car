@@ -1478,3 +1478,172 @@ At 9M no gain: race 667.1 s (6M 659.7 s). Crashes ease a little (39%), lap a lit
 | 12M | 103 | 30.92 s | 662.3 s |
 
 At 12M still flat: race 662.3 s, crashes down to 31%, lap 30.9 s. Training laps: 65% finished, 30.6 s.
+
+The 12M racer went to the viewer (`car-weights`, `runs/p49-track2-12m`; loops D–F, "P4.7 track2"). Track2 ran on to 12.3M and stopped with a container restart.
+
+## Review: why the racing layer isn't racing (2026-12-17)
+
+**Owner, after watching track2 12M:** "Looking at the replay it appears that our car is all over the road. It often gives a sharp correction the wrong way just before or in the corner. Our goal of this work was to use skills to teach the car basic controls and then the track to teach it how to apply those basic controls to race fast and efficient. It seens that the second part isn't happening and we've iterated a ton on it. Can you review where we're at and why it isn't working? Leave me out of the loop for up to the next three days and run whatever experiments you'd like. Try to get a better racer, then teach me what you learned. Remember, a good racer should have smooth controls and a nice racing line. Not because you forced it to, but because it learned that's the best way around a track."
+
+### Measurements (50 Hz traces, 20 selection loops × 3 starts, greedy, truggy3)
+
+Tools: `traces.py`, `analyse.py`, `cprof.py`, `wander.py` (agent scratch; the numbers are recorded here).
+
+| | Teacher | RL racer (privileged, `p49-racer` 15.8M) | Two layers (track2 12M) |
+|---|---|---|---|
+| Finished (of 60) | 46 | 47 | 38 |
+| Median lap | 27.57 s | 24.70 s | 31.04 s |
+| Big swerves per second (0.2 s-averaged steering from < −0.25 to > +0.25 or back within 0.6 s) | 0.06 | 0.06 | **0.84** |
+| Corners with a sustained wrong-way steer in the 1 s before the apex | 36% | 20% | **78%** (its turn orders: 72%) |
+| Steering change per 50 Hz step (mean) | 0.095 | 0.049 | 0.160 |
+| Steering reversals per second (swing > 0.15) | 8.4 | 5.4 | 12.8 |
+| Across the lane, toward the inside of the turn: 5 m before / at the apex / 5 m after | 0.00 / −0.03 / −0.01 m | **0.37 / 0.51 / −0.29 m** | 0.02 / 0.10 / −0.11 m |
+| Speed 5 m before / at the apex | 6.4 / 4.6 m/s | 8.0 / 5.8 m/s | 5.9 / 5.5 m/s |
+
+Average path through a corner (sign-normalised so + is the inside; d = metres from where the turn starts):
+
+| d (m) | −15 | −10 | −5 | −2 | 0 | +2 | +5 | +8 |
+|---|---|---|---|---|---|---|---|---|
+| Teacher, across the lane | 0.01 | −0.04 | 0.03 | 0.03 | 0.01 | −0.06 | −0.09 | −0.03 |
+| RL racer | −0.05 | −0.04 | 0.30 | 0.49 | 0.55 | 0.43 | −0.04 | −0.27 |
+| Two layers | −0.08 | −0.06 | 0.02 | 0.10 | 0.15 | 0.05 | −0.38 | −0.19 |
+| Two layers, turn order (a0) | 0.07 | −0.01 | −0.10 | 0.07 | 0.26 | 0.41 | 0.42 | −0.16 |
+| Teacher, steering | 0.06 | 0.01 | −0.04 | 0.04 | 0.27 | 0.32 | 0.10 | −0.07 |
+| RL racer, steering | 0.05 | −0.01 | −0.02 | 0.05 | 0.14 | 0.17 | 0.09 | −0.01 |
+
+**Is sawing at the wheel costly in the sim?** The teacher with a ±0.2 saw added to its steering every step (49 reversals a second): 45/60 finished (46 without), lap 27.68 s (27.57 s). With ±0.4: 32/60, 27.94 s. A small saw is almost free: the servo's speed limit smooths it before the tyres feel it.
+
+### What this says
+
+1. **The racing line is a knowledge problem, and RL does solve it when it has the knowledge.** The privileged RL racer, which sees the track ahead, moves to the inside 10 m before the turn, holds it to the apex and lets the car run out on the exit. Nobody told it to; it came from progress reward alone. (It does see where the worn track's groove runs: `surface.race_line`, a minimum-curvature line, 0–20 m ahead.) The racing layer sees only its sensors: 1.5–4 m of time-of-flight depth, about half a second at race speed. It cannot know which way the next turn goes, or how sharp it is, until it is in it. It holds the centre line (the safest spot when you don't know which way the road goes), orders its turn after the corner starts (peak at +2 to +5 m), and runs wide on the exit (−0.38 m).
+2. **The wrong-way swerves come from the racing layer's orders, not the skill layer.** Before 72% of corners its turn order points the wrong way first. A car that only learns about a corner as it arrives has learned to swing out and then turn.
+3. **The skill layer saws (12.8 reversals a second), and nothing in the sim makes it stop.** Its drill reward scored only how well it followed orders, and a saw costs almost no time here. Part of it is the racing layer's own jittery orders, which the skill layer follows faithfully.
+4. **The skills did their job.** On the teacher's orders the skill layer races about as the teacher does. The racing layer's failure is not about car control.
+
+### Experiment P1: the racing layer with look-ahead (`runs/p50-preview`)
+
+- **Question:** given the track ahead, does the racing layer learn a line and stop swerving, through the same skill layer?
+- **Setup:** track2's racing layer at 12.3M (zero weights on the new inputs), with the true curvature of the track at 0, 1, 2, 3, 4.5, 6, 8, 10 and 13 m ahead (`upper.py --set preview=1`). Everything else as track2: skill layer air8 6M flying the air, no teacher, crash 50, 2 workers, 20 h.
+- **If it works,** P2 gives the same look-ahead the sensors-only way: the car's own out-lap map read at its own odometer, as in E3 (`--set preview=2`, maps from `python -m sdc.phase47.p50_maps`). A race is 20 laps of one loop, and a driver learns the track in practice.
+
+**Running two runs at once ran out of memory** (two P1 restarts): a 64-car worker on the worn track holds about 3.4 GB (each car's track model and surface). Both runs now use 2 workers × 32 cars, and `SDC_SURF_CACHE=16` (new: surfaces kept per process, default 64, no change in behaviour).
+
+| P1 (true look-ahead) | Finished (of 150) | Median lap | Race |
+|---|---|---|---|
+| step 0 (track2 12.3M) | 102 | 30.34 s | 651.6 s |
+| 3M | 95 | 28.64 s | 624.1 s |
+
+At 3M laps are 1.7 s faster and race 27 s better, but the corner profile (60 traces) is unchanged: still the centre line in (+0.08 m at the turn), still wide on the exit (−0.43 m at +6 m), the turn order still peaks after the turn starts, swerves 0.71 a second (0.84 before). It drives faster everywhere rather than using the look-ahead to place the car.
+
+**P2 (own map, `runs/p50-map`)** at 3M: 87/150, 29.48 s, 648.4 s (start 651.6 s). Stopped at 4.9M to free its cores: it repeats P1 with a noisier map and is behind it.
+
+### P3: copy the RL racer onto a sensors-only car that knows the track (`runs/p50-copy-s0`)
+
+- **Why:** the RL racer (privileged) already found a smooth line by itself (table above). E5 copied an RL racer onto sensors and kept its speed but not its corners, because the copy couldn't see a corner coming. Now the copy gets its own out-lap map, so it has what it needs to place the car before the turn.
+- **Setup:** E5's recipe (`bc_loop --truggy --rounds 16 --expo 0.4`) with `--map` (truggy3 out-lap maps for the 181 training loops at start 0 and the 20 validation loops: `python -m sdc.phase47.p50_maps`; 59 of 60 validation out-laps finished) and `--teacher-racer runs/p49-racer/ckpt/15794176.pt`. The 50 selection loops stay out of training.
+- **Then:** E7 (RL on the copy itself, privileged critic from the racer) with the map (`e7.py --set map=1`, new), crash 50.
+- **Copy result:** 36/60 validation runs finished, greedy, after 16 rounds (E5's copies: 40 and 31 on `truggy2`). Copy error 0.038.
+- **E7 with the map (`runs/p50-e7`, seed 0, 24 h, 2 workers × 32 cars):** at step 0 (the copy itself, 2 noisy passes of 150 selection runs) 74 and 92 finished, lap **24.2 s**, race estimate **546.5 s**, against the teacher's 579.5 s and P1's best 624 s. It keeps the racer's speed. It finishes 55% of runs (the racer about 80%).
+
+**The copy's line (60 traces, greedy, same runs as the review table):**
+
+| | Teacher | RL racer (privileged) | Two layers (track2 12M) | **P3 copy (sensors + map)** |
+|---|---|---|---|---|
+| Finished (of 60) | 46 | 47 | 38 | 42 |
+| Median lap | 27.57 s | 24.70 s | 31.04 s | **24.43 s** |
+| Swerves a second | 0.06 | 0.06 | 0.84 | 0.17 |
+| Sustained wrong-way steer before a turn | 36% | 20% | 78% | 37% |
+| Steering change a step | 0.095 | 0.049 | 0.160 | 0.084 |
+| Steering reversals a second | 8.4 | 5.4 | 12.8 | 8.5 |
+| Toward the inside at entry / apex / exit (m) | 0.00 / −0.03 / −0.01 | 0.37 / 0.51 / −0.29 | 0.02 / 0.10 / −0.11 | 0.31 / 0.51 / −0.36 |
+
+Corner profile (mean over 253 turns, metres toward the inside): the copy moves in from 9 m before the turn, peaks 0.58 m inside at the turn, and is 0.33 m out at +8 m. The racer: 0.55 m and 0.27 m out, on the same distances. Speed into the turn: 7.35 m/s at −7 m, 5.63 at +3 m (racer 7.46, 5.48).
+
+- **What it shows:** a sensors-only car drives the racing line once it knows where the turns are. Its line is the line the privileged racer found by RL from progress reward alone. The two-layer car's racing layer never saw a turn before it was in it, so it held the centre.
+- It is smoother than the teacher (steering changes 0.084 a step against 0.095) and swerves a fifth as often as the two-layer car. It is not yet as smooth as the racer (0.049).
+
+**P1 at 6M:** 72/150, lap 26.73 s, race 607.4 s (best yet for the two-layer car, but it finishes fewer runs). Traces (60): 26 finished, lap 26.79 s, swerves 0.59 a second, wrong-way steer before a turn 66% (orders 54%). The turn order now starts rising 2 m *before* the turn (it peaked 2–5 m after at 3M), and the car swings 0.18 m out at −13 m. So it has begun to use the look-ahead, but it still has no inside line (+0.06 m at the turn) and runs 0.43 m wide on the exit. Paused at 6.4M (`resume.pt` kept) to free cores for the control below.
+
+**Control: the same copy without the map (`runs/p50-copy-nomap`):** same recipe, same racer, seed 0, no `--map`. If the map is what lets a sensors car drive the line, this copy should drive the centre like E5.
+- **Control result:** copy error 0.064 at round 15 (with the map 0.038). Final check: 19/60 finished (with the map 36/60). Traces (60, greedy): **14 finished** (with the map 42), lap 25.39 s, swerves 0.17 a second, wrong-way 37%. Corner profile (132 turns, metres toward the inside):
+
+  | Distance to the turn | −10 m | −5 m | 0 | +3 m | +7 m |
+  |---|---|---|---|---|---|
+  | RL racer | −0.04 | 0.30 | 0.55 | 0.29 | −0.23 |
+  | Copy with the map | −0.05 | 0.31 | 0.58 | 0.28 | −0.31 |
+  | Copy without the map | −0.01 | 0.13 | 0.37 | 0.10 | −0.47 |
+
+  Without the map the copy tries the same line but starts it only once the turn is in sight. It is late in, short of the apex, and wide on the exit, and it leaves the lane on most runs. **The map is what lets a sensors-only car drive the line.**
+
+**Smoothness at the wheels** (same traces, on the ground; the servo's slew already filters the orders):
+
+| | Order change a step | Wheel-angle change a step | Wheel reversals a second | Yaw-rate change a step |
+|---|---|---|---|---|
+| Teacher | 0.092 | 0.023 | 9.9 | 0.218 |
+| RL racer | 0.050 | 0.018 | 10.0 | 0.188 |
+| Two layers, track2 12M | 0.160 | 0.039 | 17.0 | 0.225 |
+| Two layers, P1 6M | 0.168 | 0.040 | 17.9 | 0.228 |
+| Copy with the map | 0.082 | 0.020 | 11.4 | 0.198 |
+| Teacher + ±0.2 saw | 0.387 | 0.076 | 39.1 | 0.242 |
+
+At the wheels the copy sits between the racer and the teacher. The two-layer car moves its wheels twice as much as either.
+
+**A container restart (2026-12-18)** stopped E7 at 5.2M and P1 at 8.6M. Both resumed from their last saves.
+
+- **E7 with the map at 6M:** 82 and 84 finished, lap 23.64 s, **race 535.3 s** (step 0: 546.5; 3M: 542.0). RL makes it faster; it doesn't yet crash less.
+- **P1 at 9M:** 69/150, lap 26.42 s, race 604.0 s.
+- **Where the copy crashes** (60 traces, before RL): 10 off the lane in turns, 6 on straights, 1 in the air, 1 stuck. In the turns it leaves the lane on the inside as often as on the outside (4 and 7), at 4–5.5 m/s. The racer crashed 13 times, 5 of them in the air.
+- **Is it the map's error?** The same copy given a perfect map (the true curvature ahead of its true position, in place of its own map) finished **32/60** (own map 42/60), lap 24.69 s, same line. It has learned to read its own map, lag and smoothing included, so a better map alone doesn't help. Its crashes come from the copying, as with every copy before it.
+- **P1 stopped at 9.5M** for good. It learns to use the look-ahead, slowly (604 s at 9M), and the copy route is 70 s ahead.
+- **More copying (`runs/p50-copy32-s1`):** the copy error was still falling at round 16 (0.038). Same recipe with 32 rounds, seed 1.
+- **E7 with the map at 9M:** 92 and 84 finished, lap 23.35 s, **race 524.9 s**: 54.6 s ahead of the teacher on the worn track, 13 s behind the privileged racer (512). Crashes now ease a little too (finished 88 a pass, step 0 83).
+- **Explainer for the owner:** `docs/explainers/racing-line.html` (https://claude.ai/artifact/Q8EQH6YFc93qP5JxeS3NY7).
+- **32-round copy (`runs/p50-copy32-s1`):** copy error 0.029 at round 31 (16 rounds: 0.038). Final check 36/60, as the 16-round copy. Scored like E7 (2 noisy passes of 150): 89 and 85 finished, lap 24.19 s, **542.6 s** (16 rounds: 546.5). More copying helps a little; it doesn't close the gap to the racer.
+- **E7 on the 32-round copy (`runs/p50-e7-c32`, seed 1, 20 h):** a second RL run, from the slightly better copy.
+- **E7 with the map at 12M:** 86 and 83 finished, lap 23.00 s, **race 521.1 s** (racer 512). E7 on the 32-round copy, step 0: 84 and 90, 24.05 s, 539.8 s.
+- **E7 12M traces (60):** 38 finished, lap 23.04 s. **RL changed the line:** the car holds 0.1 m out until 6 m before the turn, then turns in late and deep, 0.80 m inside at +1 m (copy 0.58 m at the turn), and carries 6.35 m/s through the slowest point (copy 5.63). Exit 0.30 m out. **It got rougher:** wheel-angle change 0.029 a step (copy 0.020, racer 0.018), yaw-rate change 0.244 (copy 0.198), swerves 0.30 a second (copy 0.17), wrong-way steer 41%.
+- **What this says:** the race formula pays for speed and charges nothing for rough steering, because in this sim rough steering costs almost nothing (the saw test). So RL buys speed with smoothness. Tracing 3M, 6M and 9M to see the trade along the way.
+
+**E7 along the way (60 traces each, greedy):**
+
+| | Finished | Lap | Wheel-angle change a step | Swerves a second | Toward the inside at −5 m / 0 / +7 m |
+|---|---|---|---|---|---|
+| Copy (step 0) | 42 | 24.43 s | 0.020 | 0.17 | 0.31 / 0.58 / −0.31 |
+| 3M | 29 | 23.84 s | 0.022 | 0.24 | 0.26 / 0.60 / −0.30 |
+| 6M | 38 | 23.65 s | 0.025 | 0.23 | 0.17 / 0.75 / −0.15 |
+| 9M | 40 | 23.11 s | 0.027 | 0.27 | 0.09 / 0.66 / −0.09 |
+| 12M | 38 | 23.04 s | 0.029 | 0.30 | 0.04 / 0.73 / −0.09 |
+
+Two things change together. **The line:** RL moves the turn-in later and the apex deeper, and the car runs out less on the exit (−0.31 m → −0.09 m at +7 m): a later apex, which is what drivers use to get on the power sooner. Nobody asked for it. **The steering:** wheel movement rises steadily (+45% by 12M) and swerves nearly double.
+
+The sim already randomises the things that make rough steering costly on a real car: servo speed (0.06–0.2 s per 60° in the race range), command delay (0–45 ms) and sensor noise, and races are scored across that range. Test under way: the 12M car with its steering low-passed at race time (`a = α·a_new + (1−α)·a_prev`, α 0.5 and 0.3). If it loses no time, the roughness is noise RL never had a reason to remove. If it loses time, the car is using it.
+- **Low-pass result (12M, 60 traces):**
+
+  | Steering filter | Finished | Lap | Wheel-angle change a step | Swerves a second |
+  |---|---|---|---|---|
+  | none | 38 | 23.04 s | 0.029 | 0.30 |
+  | α 0.5 | 29 | 23.06 s | 0.017 | 0.38 |
+  | α 0.3 | 28 | 23.39 s | 0.011 | 0.39 |
+
+  The car uses its quick corrections. Smoothing them adds lag to its feedback, and it crashes more and swerves *more*. It drives at the edge of grip on a deeper line and holds it there with fast small corrections, the way a driver on the limit does. Smoothness can't be bolted on afterwards. It would have to be learned with the car, and only pays if something in the physics or the race makes rough steering cost time.
+- **E7 with the map at 15M:** 87 and 84 finished, lap 22.72 s, **race 514.6 s**: 64.9 s ahead of the teacher, 2.6 s behind the privileged racer (512), with sensors and its own map only. E7 on the 32-round copy at 3M: 74 and 76, 23.81 s, 546.2 s (step 0 539.8; the early dip E7 s0 also had).
+- **E7 15M traces (60):** 37 finished, lap 22.86 s. Same line as 12M (0.79 m inside at +1 m, −0.13 m at +7 m) and faster through it: 7.51 m/s at the turn (12M 7.34), 6.47 m/s at the slowest point (12M 6.35). Wheel-angle change 0.029 a step, as at 12M (copy 0.020): the steering stopped getting rougher. Swerves 0.39 a second (12M 0.30), wrong-way steer 45%.
+- **E7 at 18M:** 83 and 84 finished, lap 22.64 s, **race 514.9 s** (15M 514.6): the lap still drops, crashes rose a little; flat within noise. **E7 on the 32-round copy at 6M:** 79 and 93, 23.45 s, **528.7 s**, ahead of the first run at 6M (535.3).
+- **E7 on the 32-round copy at 9M:** 83 and 75 finished, lap 23.25 s, **531.3 s** (6M 528.7; the first run at 9M 524.9). Lap still drops; crashes up.
+- **E7 at 21M:** 101 and 85 finished, lap 22.77 s, **race 508.6 s**: ahead of the privileged racer (512) on this score, though the two passes differ by 16 finishes, so 15M–21M need a longer score to rank.
+- **E7 final (22.77M, 24 h):** 77 and 86 finished, 22.66 s, 517.1 s.
+- **Longer score, 6 passes of the 150 selection runs (the 2-pass scores above wobble by ±5 s):**
+
+  | E7 checkpoint | Finished a pass (6 passes) | Lap | Race |
+  |---|---|---|---|
+  | 15M | 83 82 75 77 89 76 (80.3) | 22.76 s | 520.2 s |
+  | **18M** | 88 80 82 81 83 80 (82.3) | 22.63 s | **515.8 s** |
+  | 21M | 80 82 87 79 74 85 (81.2) | 22.64 s | 517.0 s |
+  | 22.8M | 73 78 78 88 81 74 (78.7) | 22.62 s | 519.0 s |
+
+  RL plateaued from about 15M: lap 22.6–22.8 s, finishing 79–82 of 150, race 516–520 s. The 2-pass 508.6 s at 21M was a lucky draw. **Best car: 18M, 515.8 s**, 63.7 s ahead of the teacher (579.5) and about 4 s behind the privileged racer (512, a 2-pass score). Sent to car-weights as `runs/p50-e7-18m` (bd306df) with the select and val maps. The replay session has the map car's needs, and a note that `sdc/race/record.py` drops the map after a crash reset (`c.reset(seed, x0=<track position>)` misses the map key and restarts the odometer).
+- **E7 18M traces (60):** 34 finished, lap 22.81 s. Deepest apex yet (0.84 m inside at +1 m; −0.02 m at −5 m: the latest turn-in), 6.57 m/s at the slowest point. Wheel-angle change 0.029, swerves 0.39 a second, wrong-way steer 44%: the same roughness as 12M–15M.
+- **E7 on the 32-round copy at 12M:** 87 and 98 finished, lap 23.28 s, **519.3 s** (2 passes).
+- **Map car in the race viewer (PR #101, replay session):** Loops D, E and F ("P4.7 map"). 20-lap races on truggy3, nominal physics, against the teacher: 100200 447.2 s with 3 crashes (teacher 533.7), 100215 476.9 s with 6 (543.7), 100230 426.6 s with 3 (509.1). Best laps 19.8–20.9 s. Crash resets: the recorder keeps the start's map, and sets the odometer to its reading at the car's furthest point on the lane, minus how far the marshal set the car back. Keeping the reading from the crash itself (off-lane wheelspin counts metres not travelled) gave 76 crashes on 100215. Training never sees a mid-race reset; the game needs the same rule once it has dead reckoning and the kicker resync.
+- **E7 on the 32-round copy at 15M** (resumed at 14.17M after a container restart): 91 and 85 finished, lap 22.91 s, **516.1 s** (2 passes).
+- **Container replaced (2026-12-19), `runs/` lost.** `runs/` is git-ignored, so the new container has none of it. The second E7 run (`runs/p50-e7-c32`) died at about 15M steps; its last score was 516.1 s on 2 passes, level with the best car, so it isn't being re-run. Also gone: the privileged racer (`runs/p49-racer/ckpt/15794176.pt`), the copies (`p50-copy-s0`, `p50-copy32-s1`, `p50-copy-nomap`), the other E7 checkpoints, P1, and the full map files including `p50-maps-train.json`. **Kept on `car-weights`:** the best car `runs/p50-e7-18m` with its select and val maps, and the skill layer (p49-air8 at 6.1M) as `runs/p49-track2-12m/lower.pt`. Any further work on the map car starts by retraining the racer (`sdc.phase47` racer, about a day) and rebuilding the maps (`sdc/phase47/p50_maps.py`). Lesson: push to `car-weights` any checkpoint that later runs depend on, not only the finished cars.

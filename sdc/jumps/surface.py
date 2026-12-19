@@ -219,12 +219,14 @@ def build(c) -> Surface:
 
 
 _CACHE: dict = {}
+# built surfaces kept per process (each about 26 MB); SDC_SURF_CACHE lowers it when several runs share the machine
+CACHE_MAX = int(__import__("os").environ.get("SDC_SURF_CACHE", "64"))
 
 
 def get(c) -> Surface:
     key = (int(c.seed), len(c.center))
     if key not in _CACHE:
-        if len(_CACHE) > 64:
+        if len(_CACHE) > CACHE_MAX:
             _CACHE.clear()
         _CACHE[key] = build(c)
     return _CACHE[key]

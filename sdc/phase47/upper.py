@@ -46,7 +46,7 @@ from sdc.phase47.train_residual import env_kw
 CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4, bc_lr=3e-4, critic_lr=3e-4,
            gamma=0.995, lam=0.95, clip=0.2, max_grad_norm=0.5, std=0.15, bc_steps=3_000_000, critic_warmup=500_000,
            eval_every=3_000_000, crash_pen=200.0, finish_bonus=50.0, lower="runs/p49-lower/ckpt/15237120.pt",
-           pads=0, coach_w=0.0, coach_fade=6_000_000, air=0, init="")
+           pads=0, coach_w=0.0, coach_fade=6_000_000, air=0, init="", preview=0)
 # Combine stage (owner, 2026-12-04: "Move on" to putting the skills together on drill pads with jumps, then racing):
 # pads=1: train on the dog bone and four cone pads with jumps (drillpad.TRAIN_JUMP), scored on the 20 exam pads
 #   (EVAL_JUMP, 3 starts, gate range) against the teacher there; the lower layer flies the air itself on its theta*
@@ -55,8 +55,46 @@ CFG = dict(workers=3, cars=64, n_steps=256, n_seq_batch=64, n_epochs=4, lr=1e-4,
 #   coach_w, falling linearly to 0 by coach_fade steps.
 # air=1: on the track too, the lower flies the air on theta* (pads=1 implies it).
 # init: a resume.pt (upper and critic) to start from, e.g. the combine run's, to race the track from there.
+# preview (2026-12-17, after the corner profiles: the sensors-only racing layer orders its turn about 3 m into the
+#   corner and swerves the wrong way before most corners; the privileged racer moves inside 10 m early): extra inputs
+#   for the upper only, the track's curvature at je.TURN_LOOK (0-13 m) ahead, x je.TURN_SCALE.
+#   1 = the true track (a test: does the racing layer learn a line once it can see where the track goes?)
+#   2 = the car's own out-lap map read at its own odometer (env turn_map; sensors only, as E3)
+#   An init from an upper without these inputs gets zero weights on them.
 K_SCALE, V_MID = lo.K_MAX, 6.0
-LOWER_OBS = 80 + lo.N_ORD
+BASE_OBS = 80
+LOWER_OBS = BASE_OBS + lo.N_ORD
+MAPS = {k: f"runs/p50-maps-{k}.json" for k in ("train", "select")}   # preview=2: truggy3 out-lap maps (p50_maps.py)
+
+
+def preview_feats(c):
+    """preview=1: the true curvature at TURN_LOOK metres ahead of the car, scaled as the turn map."""
+    s = float(c.state()["x"])
+    return c.course.curvature(s + np.asarray(je.TURN_LOOK)) * je.TURN_SCALE
+
+
+def upper_obs(cars, base, preview):
+    """The upper's inputs: the sensors (base), plus the true curvature ahead for preview=1. With preview=2 the map
+    inputs are already the last len(TURN_LOOK) entries of base."""
+    base = np.asarray(base)
+    if preview == 1:
+        return np.concatenate([base, np.stack([preview_feats(c) for c in cars])], 1).astype(np.float32)
+    return base
+
+
+def expand_init(net, sd, old_dim):
+    """Load an upper trained on old_dim inputs into net (more inputs, appended): zero weights on the new inputs."""
+    new_sd = net.state_dict()
+    extra = net.cells[0].p["Wz"].in_features - old_dim
+    for k, v in sd.items():
+        w = new_sd[k]
+        if w.shape == v.shape:
+            new_sd[k] = v
+        elif k.startswith("cells") and w.dim() == 2:        # GRU input weights (H, obs)
+            new_sd[k] = torch.cat([v, torch.zeros(v.shape[0], extra)], 1)
+        else:                                               # a head's first layer: input is [obs, memory]
+            new_sd[k] = torch.cat([v[:, :old_dim], torch.zeros(v.shape[0], extra), v[:, old_dim:]], 1)
+    net.load_state_dict(new_sd)
 
 
 def to_orders(a):
@@ -90,7 +128,7 @@ class Lower:
             vs, k = to_orders(ups[i])
             if self.air:
                 c.th_order = lo.landing_slope(c.course, c.state())[0] if c.airborne else 0.0
-            x.append(np.concatenate([base[i], lo.order_feats(vs, k, getattr(c, 'th_order', 0.0))]))
+            x.append(np.concatenate([base[i][:BASE_OBS], lo.order_feats(vs, k, getattr(c, 'th_order', 0.0))]))
         with torch.no_grad():
             a_in, _, self.h = self.net.step(lo._t(np.stack(x)), self.h, self.started)
             acts = np.tanh(self.net.actor(a_in).numpy())
@@ -134,14 +172,16 @@ def _worker(conn, seed, n, courses, cfg):
     base = [None] * n
 
     def reset(i, c):
-        base[i] = c.reset(x0=float(rng.uniform(-0.3, 0.3)))
+        # preview=2: the out-lap maps are keyed by start, made at p50_maps.TRAIN_STARTS
+        x0 = float(rng.choice([-0.3, 0.0, 0.3])) if cfg["preview"] == 2 else float(rng.uniform(-0.3, 0.3))
+        base[i] = c.reset(x0=x0)
         low.reset(i)
 
     for i, c in enumerate(b.cars):
         reset(i, c)
 
     def out():
-        return (np.stack(base), np.stack([rc.priv_obs(c) for c in b.cars]), np.stack([coach[i](c, bool(cfg["pads"] or cfg["air"])) for i, c in enumerate(b.cars)]))
+        return (upper_obs(b.cars, np.stack(base), cfg["preview"]), np.stack([rc.priv_obs(c) for c in b.cars]), np.stack([coach[i](c, bool(cfg["pads"] or cfg["air"])) for i, c in enumerate(b.cars)]))
 
     while True:
         cmd, ups = conn.recv()
@@ -210,8 +250,8 @@ class Vec:
 class Racer:
     """policy(batch) for driver.run: upper (greedy) -> frozen lower."""
 
-    def __init__(self, upper, lower, air=False):
-        self.up, self.lnet, self.air = upper, lower, air
+    def __init__(self, upper, lower, air=False, preview=0):
+        self.up, self.lnet, self.air, self.preview = upper, lower, air, preview
         self.n = None
 
     def __call__(self, b):
@@ -223,22 +263,25 @@ class Racer:
                 self.started[i] = 1.0
                 self.low.reset(i)
         with torch.no_grad():
-            mu, self.h = lo.actor_step(self.up, lo._t(base), self.h, self.started)
+            mu, self.h = lo.actor_step(self.up, lo._t(upper_obs(b.cars, base, self.preview)), self.h, self.started)
         self.started = torch.zeros(b.n)
         return self.low(b.cars, base, np.tanh(mu.numpy()))
 
 
-def _make(path, obs_dim, lower, air=False):
+def _make(path, obs_dim, lower, air=False, preview=0):
     torch.set_num_threads(1)
     up = trr.RecurrentActorCritic(obs_dim=obs_dim)
     up.load_state_dict(torch.load(path))
-    return Racer(up, load_lower(lower), air)
+    return Racer(up, load_lower(lower), air, preview)
 
 
 def _env(cfg, val):
     """The track (truggy3, worn surface) or, with pads=1, the drill pad's car (truggy3 without the surface)."""
     if not cfg["pads"]:
-        return env_kw(val=val)
+        kw = env_kw(val=val)
+        if cfg.get("preview") == 2:
+            kw = dict(kw, turn_map=MAPS["select" if val else "train"])
+        return kw
     return dict(lo.drill_env(val), max_steps=int(90.0 / lo.cr.DT))
 
 
@@ -256,9 +299,10 @@ def pad_test(path, obs_dim, lower, procs=3):
     return dict(finished=fin, runs=len(eps), lap_s=lap, race_s=race)
 
 
-def track_test(path, obs_dim, lower, procs=3, air=False):
+def track_test(path, obs_dim, lower, procs=3, air=False, preview=0):
     courses = json.loads(e2_prep.OUT.read_text())["split"]["select"]
-    eps = cm.prun(functools.partial(_make, path, obs_dim, lower, air), courses, procs=procs, **env_kw(val=True))
+    eps = cm.prun(functools.partial(_make, path, obs_dim, lower, air, preview), courses, procs=procs,
+                  **_env(dict(pads=0, preview=preview), True))
     race, lap, fin = lo.race_time(eps)
     return dict(finished=fin, runs=len(eps), lap_s=lap, race_s=race)
 
@@ -277,7 +321,7 @@ def train(out, seed=0, hours=12.0, **over):
         courses = list(dp.TRAIN_JUMP)
     else:
         courses = [int(c) for c in json.loads(e2_prep.OUT.read_text())["split"]["train"]]
-    obs_dim = je.JumpBatch(1, courses=courses[:1], **_env(cfg, False)).obs_dim
+    obs_dim = je.JumpBatch(1, courses=courses[:1], **_env(cfg, False)).obs_dim + (len(je.TURN_LOOK) if cfg["preview"] == 1 else 0)
     net = trr.RecurrentActorCritic(obs_dim=obs_dim)
     critic = owner.mlp(rc.OBS_DIM, 1, hidden=(256, 256))
     with torch.no_grad():
@@ -297,7 +341,11 @@ def train(out, seed=0, hours=12.0, **over):
         print("resumed", steps, flush=True)
     elif cfg["init"]:
         r = torch.load(cfg["init"], weights_only=False)
-        net.load_state_dict(r["net"])
+        old = r["log"]["obs_dim"]
+        if old != obs_dim:
+            expand_init(net, r["net"], old)
+        else:
+            net.load_state_dict(r["net"])
         critic.load_state_dict(r["critic"])
         print("init from", cfg["init"], r["steps"], flush=True)
 
@@ -312,7 +360,7 @@ def train(out, seed=0, hours=12.0, **over):
         if cfg["pads"]:
             res = pad_test(p, obs_dim, cfg["lower"], cfg["workers"])
         else:
-            res = track_test(p, obs_dim, cfg["lower"], cfg["workers"], bool(cfg["air"]))
+            res = track_test(p, obs_dim, cfg["lower"], cfg["workers"], bool(cfg["air"]), cfg["preview"])
         log["evals"].append(dict(steps=steps, wall_s=round(time.perf_counter() - t0), track=res))
         print("eval", log["evals"][-1], flush=True)
 

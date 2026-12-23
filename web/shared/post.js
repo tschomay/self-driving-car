@@ -10,7 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const LensShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, letterbox: { value: 0 }, aspect: { value: 1 }, grain: { value: 0.035 }, fringe: { value: 0.0016 }, sunUv: { value: new THREE.Vector2(-9, -9) }, sunOn: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, letterbox: { value: 0 }, aspect: { value: 1 }, grain: { value: 0.012 }, fringe: { value: 0.00025 }, sunUv: { value: new THREE.Vector2(-9, -9) }, sunOn: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float time, letterbox, aspect, grain, fringe, sunOn; uniform vec2 sunUv; varying vec2 vUv;
@@ -42,9 +42,9 @@ const LensShader = {
       col = mix(col, col * vec3(1.04, 1.0, 0.94), smoothstep(0.4, 1.0, l));
       col = mix(col, col * vec3(0.94, 0.98, 1.05), 1.0 - smoothstep(0.0, 0.35, l));
       col = (col - 0.5) * 1.06 + 0.5;
-      col = mix(vec3(l), col, 1.08);
+      col = mix(vec3(l), col, 1.14);
       // vignette and grain
-      col *= 1.0 - 0.32 * smoothstep(0.15, 0.95, r2);
+      col *= 1.0 - 0.2 * smoothstep(0.25, 1.1, r2);
       col += (hash(vUv * 900.0) - 0.5) * grain;
       // letterbox bars (replays)
       float bar = letterbox * 0.11;

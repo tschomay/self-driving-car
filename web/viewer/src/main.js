@@ -2,9 +2,12 @@
 // an optional rival car (another recording on the same loop), timing, slow-motion replays and an end card.
 import { View, CAMERAS } from '../../shared/render.js';
 import { makeTrack, decodeRace } from '../../shared/track.js';
+import { fontReady } from '../../shared/terrainart.js';
+import { drawMap } from '../../shared/minimap.js';
 
 const $ = (id) => document.getElementById(id);
 const CAR_COLOR = 0xe8431a, RIVAL_COLOR = 0x1f6fd6;
+const DOTS = { car: '#37d34b', rival: '#e5484d', ghost: '#9fe6ff' };        // on the map: the cars' own colours
 const SPEEDS = [1, 2, 4, 8];
 
 // recordings ship as gzipped JSON in base64 text (artifacts serve text, not binary archives)
@@ -345,6 +348,12 @@ function hud(p, t) {
 }
 const e_t = (e) => e.t;
 
+/** ['stuck', 'off the lane', 'stuck'] -> '2 stuck, 1 off the lane' */
+function tally(list) {
+  const n = {}; for (const r of list) n[r] = (n[r] ?? 0) + 1;
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([r, k]) => `${k} ${r}`).join(', ');
+}
+
 function endCard() {
   const R = S.R, m = S.man, lp = m.loops[S.loopIdx], car = m.cars[mainOf(lp)];
   $('card-eyebrow').textContent = `${loopName(lp)} · ${lp.length.toFixed(0)} m · grip ${gripText(lp.grip)} · ${R.lap_times.length} laps`;
@@ -352,7 +361,7 @@ function endCard() {
   const stats = [
     ['Race time', fmt(R.race_time), `${R.crashes} crash${R.crashes === 1 ? '' : 'es'} × ${R.crash_s} s included`, ''],
     ['Best lap', R.lap_times[R.bestLap].toFixed(2), `lap ${R.bestLap + 1}`, 'good'],
-    ['Crashes', String(R.crashes), R.crashes ? R.crashes_.map((e) => e.reason).join(', ') : 'a clean race', R.crashes ? 'warn' : 'good'],
+    ['Crashes', String(R.crashes), R.crashes ? tally(R.crashes_.map((e) => e.reason)) : 'a clean race', R.crashes ? 'warn' : 'good'],
     ['Clean laps', flying.length ? (flying.reduce((a, b) => a + b, 0) / flying.length).toFixed(2) : '–', 'mean, laps 2+ without a crash', ''],
   ];
   const longest = R.jumps_.reduce((a, e) => (e.air > a.air ? e : a), { air: 0 });
@@ -454,6 +463,8 @@ function frame(now) {
   $('replay-tag').hidden = !S.replay;
   if (S.replay) $('replay-tag').textContent = S.replay.label;
   hud(p, t);
+  drawMap($('map'), S.c, [{ x: p.x, y: p.y, color: DOTS.car, lead: true },
+    ...(S.rivalCar?.body.visible ? [{ x: Q.x, y: Q.y, color: DOTS.rival }] : []), ...(S.ghost.body.visible ? [{ x: G.x, y: G.y, color: DOTS.ghost }] : [])]);
   const dtp = S.playing ? (S.replay ? dtw * S.replay.rate : dtw * Math.min(S.speed, 2)) : 0;
   view.stepDust(dtp);
   view.stepClods(dtp);
@@ -465,6 +476,7 @@ async function main() {
   try {
     S.man = await (await fetch('data/manifest.json')).json();
     S.rivalName = S.man.rivals.find((r) => r !== S.man.main) ?? null;
+    await fontReady();
     await loadLoop(0);
     requestAnimationFrame(frame);
   } catch (err) {

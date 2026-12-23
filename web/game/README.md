@@ -39,7 +39,7 @@ node test/parity.mjs     # one scripted run against a recorded sim trajectory (d
 | `src/loop.js`, `loops/`, `tools/export_loops.py` | Phase 4.6 loops (`sdc/jumps/loop.py`) and their exact heightfield |
 | `src/driver.js` | AI: `sdc/phase46/teacher.py` LoopExpert with the TRUGGY and Phase 4.7 racer settings |
 | `src/race.js` | Laps, timing, crashes and the marshal (Phase 4.7 race rules), opponents, ghost |
-| `../shared/` | The renderer, shared with the race replay viewer (`web/shared/`); cars drawn at the physics car's geometry |
+| `../shared/` | The renderer, shared with the race replay viewer (`web/shared/`): terrain, trees (`flora.js`), boards, flags and drivers (`trackside.js`), cars at the physics car's geometry, the track map (`minimap.js`) |
 | `src/input.js`, `src/audio.js`, `src/main.js`, `src/page.html` | Controls, sound, HUD and menu |
 
 Docs: [`docs/physics.md`](docs/physics.md) — what is the same as the training sim, what differs, and measured

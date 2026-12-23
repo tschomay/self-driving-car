@@ -24,8 +24,8 @@ const clamp01 = (t) => Math.min(1, Math.max(0, t));
 const sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 export const PALETTE = {
-  clay: [150, 106, 66], groove: [104, 72, 46], damp: [122, 84, 52], loose: [181, 142, 96],
-  grass: [104, 122, 58], grassDry: [146, 140, 78], grassDark: [70, 92, 44],
+  clay: [168, 122, 80], groove: [122, 84, 54], damp: [130, 90, 58], loose: [192, 154, 108],
+  grass: [98, 128, 54], grassDry: [142, 146, 76], grassDark: [70, 100, 42],
 };
 
 export function bakeGround(c, maxSize = 2048) {
@@ -81,9 +81,55 @@ export function bakeGround(c, maxSize = 2048) {
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   tex.generateMipmaps = true;
   return tex;
+}
+
+let detailTex = null;
+/** Close-up surface, tiling: red is dirt (grit, pebbles, scuffs), green is mown grass (blades). Mid grey leaves the colour as it is. */
+function surfaceDetail() {
+  if (detailTex) return detailTex;
+  const N = 512, rng = (() => { let i = 0; return () => hash(i++, 977); })();
+  const layer = (paint) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+    paint(g, (x, y, r, f) => { for (const ox of [0, N, -N]) for (const oy of [0, N, -N]) if (x + ox > -r && x + ox < N + r && y + oy > -r && y + oy < N + r) { g.save(); g.translate(x + ox, y + oy); f(); g.restore(); } });
+    return g.getImageData(0, 0, N, N).data;
+  };
+  const grey = (v, a) => `rgba(${v},${v},${v},${a})`;
+  const dirt = layer((g, at) => {
+    for (let i = 0; i < 260; i++) { const r = 14 + rng() * 40, v = rng() < 0.5 ? 70 : 185, k = rng() * 3; at(rng() * N, rng() * N, r, () => { g.rotate(k); g.scale(1, 0.6); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, grey(v, 0.2)); gr.addColorStop(1, grey(v, 0)); g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); }); }
+    for (let i = 0; i < 9000; i++) { const v = 60 + rng() * 150; g.fillStyle = grey(v | 0, 0.5); g.fillRect(rng() * N, rng() * N, 1 + rng() * 1.6, 1 + rng() * 1.6); }
+    for (let i = 0; i < 420; i++) {        // pebbles: a lit top on a small shadow
+      const r = 1.2 + rng() ** 3 * 5, v = (150 + rng() * 80) | 0, k = rng() * 3;
+      at(rng() * N, rng() * N, r + 4, () => { g.fillStyle = grey(35, 0.5); g.beginPath(); g.ellipse(r * 0.35, r * 0.45, r * 1.1, r * 0.9, k, 0, 7); g.fill(); g.fillStyle = grey(v, 0.95); g.beginPath(); g.ellipse(0, 0, r, r * 0.75, k, 0, 7); g.fill(); });
+    }
+  });
+  const grass = layer((g, at) => {
+    for (let i = 0; i < 9000; i++) { const v = (45 + rng() * 170) | 0, l = 7 + rng() * 13, a = rng() * 6.283; at(rng() * N, rng() * N, 20, () => { g.strokeStyle = grey(v, 0.55); g.lineWidth = 1 + rng() * 1.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.stroke(); }); }
+  });
+  const px = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) { px[4 * i] = dirt[4 * i]; px[4 * i + 1] = grass[4 * i]; px[4 * i + 3] = 255; }
+  detailTex = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping; detailTex.anisotropy = 16; detailTex.generateMipmaps = true;
+  detailTex.minFilter = THREE.LinearMipmapLinearFilter; detailTex.magFilter = THREE.LinearFilter; detailTex.needsUpdate = true;
+  return detailTex;
+}
+
+/** Sharpen a ground material close up: its colour map covers sx by sy metres (map UV 0-1), too coarse for a low camera. */
+export function addSurfaceDetail(mat, sx, sy) {
+  const size = { value: new THREE.Vector2(sx, sy) };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.detailT = { value: surfaceDetail() }; sh.uniforms.lotSize = size;
+    sh.fragmentShader = 'uniform sampler2D detailT; uniform vec2 lotSize;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 w = vMapUv * lotSize;
+        vec2 near = texture2D(detailT, w * 0.83).rg, far = texture2D(detailT, w.yx * 0.19 + 0.37).rg;   // two scales hide the tiling
+        float grassy = smoothstep(-0.01, 0.05, diffuseColor.g - diffuseColor.r);
+        float d = mix(near.r * 0.62 + far.r * 0.38, near.g * 0.6 + far.g * 0.4, grassy) * 2.0;
+        diffuseColor.rgb *= clamp(mix(1.0, d, mix(0.6, 0.85, grassy)), 0.45, 1.6); }`);
+  };
+  return mat;
 }
 
 /** A tiling normal map from fractal noise (grit and clods). */
@@ -118,9 +164,12 @@ export function detailNormal(size = 256, strength = 2.2) {
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
+
+/** Lettering painted on cars and boards needs the display font: wait for it, but not for long (offline it falls back). */
+export const fontReady = () => Promise.race([document.fonts.load('italic 700 40px "Barlow Condensed"', 'A1').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
 
 export function canvasTexture(w, h, draw, srgb = true) {
   const cv = document.createElement('canvas');

@@ -5,6 +5,8 @@ import { Race, GRIPS, RIVALS, snapshot } from './race.js';
 import { LoopExpert, RACER } from './driver.js';
 import { View, CAMERAS } from '../../shared/render.js';
 import { makeTrack } from '../../shared/track.js';
+import { fontReady } from '../../shared/terrainart.js';
+import { drawMap } from '../../shared/minimap.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import * as cm from './carmodel.js';
@@ -49,6 +51,7 @@ let mj = null, index = [], course = null, circuit = null, race = null, vis = [],
 let screen = 'loading';           // loading | menu | race | paused | finished
 let last = performance.now(), orbit = 0, msgTimer = 0, wakeLock = null, camName = store.get('cam2', 'Chase');
 const samples = [{}, {}, {}, {}];
+let passed = [], towerT = 0;       // race time at which each car first passed each metre, for the gaps
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -77,38 +80,6 @@ async function busy(text, fn) {
 }
 
 // ---- menu ---------------------------------------------------------------------------------------------
-function drawMap(cv, c, cars) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h) return;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const g = cv.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-  let lx = Infinity, ly = Infinity, hx = -Infinity, hy = -Infinity;
-  for (const p of c.pts) { lx = Math.min(lx, p[0]); hx = Math.max(hx, p[0]); ly = Math.min(ly, p[1]); hy = Math.max(hy, p[1]); }
-  const pad = 9, sc = Math.min((w - 2 * pad) / (hx - lx), (h - 2 * pad) / (hy - ly));
-  const X = (x) => w / 2 + (x - (lx + hx) / 2) * sc, Y = (y) => h / 2 - (y - (ly + hy) / 2) * sc;
-  const css = getComputedStyle(document.documentElement);
-  const line = (a, b, col, wd, cap = 'round') => {
-    g.beginPath();
-    for (let s = a; s <= b + 1e-6; s += 0.5) { const p = c.pointAt(s); if (s === a) g.moveTo(X(p.x), Y(p.y)); else g.lineTo(X(p.x), Y(p.y)); }
-    g.strokeStyle = col; g.lineWidth = wd; g.lineCap = cap; g.lineJoin = 'round'; g.stroke();
-  };
-  const wd = Math.max(3, 3.0 * sc);
-  line(0, c.length, css.getPropertyValue('--map-track'), wd);
-  for (const j of c.jumps) line(j.start, Math.max(j.end, j.lip + 1), css.getPropertyValue('--chalk'), wd, 'butt');
-  if (c.whoops && c.whoops[1] > c.whoops[0]) line(c.whoops[0], c.whoops[1], css.getPropertyValue('--map-whoops'), wd, 'butt');
-  const p0 = c.pointAt(0), nx = -Math.sin(p0.heading), ny = Math.cos(p0.heading);
-  g.beginPath(); g.moveTo(X(p0.x + nx * 2.4), Y(p0.y + ny * 2.4)); g.lineTo(X(p0.x - nx * 2.4), Y(p0.y - ny * 2.4));
-  g.strokeStyle = css.getPropertyValue('--ink'); g.lineWidth = 2; g.lineCap = 'butt'; g.stroke();
-  if (cars) for (let i = cars.length - 1; i >= 0; i--) {
-    const st = cars[i].sim.st;
-    g.beginPath(); g.arc(X(st.X), Y(st.Y), i ? 3 : 4.2, 0, 7);
-    g.fillStyle = MAP_COLORS[i]; g.fill();
-    if (!i) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
-  }
-}
-
 function entry() { return index.find((e) => e.seed === cfg.seed) ?? index[0]; }
 
 function refreshMenu() {
@@ -144,7 +115,22 @@ async function loadTrack(seed) {
     course.hfield();
     circuit = makeTrack(course.renderTrack());
     view.setCircuit(circuit);
+    lineUp();
     refreshMenu();
+  });
+}
+
+/** The menu's picture: your car on the start straight, with the AI cars behind it when you are set to race them. */
+function lineUp() {
+  for (const v of [...vis, ghostVis]) if (v) view.removeCar(v);
+  ghostVis = null;
+  view.clearMarks();
+  vis = LIVERY.slice(0, cfg.mode === 'race' ? 4 : 1).map((l, i) => {
+    const v = view.addCar(l.color, { number: i + 1, wheelColor: l.wheelColor, accent: l.accent, geom: GEOM });
+    const p = circuit.pointAt(2.4 - [0, 0.85, 1.25, 1.95][i], [0, 0.62, -0.55, 0.2][i]), a = p.heading / 2;
+    view.poseCar(v, { x: p.x, y: p.y, z: circuit.height(p.x, p.y) + GEOM.wheel_r - GEOM.mount_z, qw: Math.cos(a), qx: 0, qy: 0, qz: Math.sin(a),
+      s1: 0, s2: 0, s3: 0, s4: 0, st: i ? 0 : 0.3, v: 0, vx: 0, vy: 0, yaw: p.heading, gnd: 15, ct: 0 }, 0);
+    return v;
   });
 }
 
@@ -166,7 +152,9 @@ async function startRace() {
     if (ghostVis) view.hideCar(ghostVis);
     setCamera(camName);
     $('hud-msg').textContent = ''; $('last').textContent = '';
-    $('pos-box').hidden = cfg.mode !== 'race';
+    $('pos-box').hidden = $('tower').hidden = cfg.mode !== 'race';
+    passed = race.cars.map(() => []); towerT = 0;
+    $('lights').dataset.on = '0'; $('lights').hidden = false;
     show('race');
     syncAll(0, true);
     last = performance.now();
@@ -181,14 +169,15 @@ function message(text, secs = 1.6, cls = '') {
 
 function handleEvents() {
   for (const e of race.events) {
-    if (e.type === 'count') { message(String(e.n), 0.9, 'big'); sound.beep(440); }
-    else if (e.type === 'go') { message('GO', 0.9, 'big'); sound.beep(880, 0.35); }
+    if (e.type === 'count') { $('lights').dataset.on = String(4 - e.n); sound.beep(440); }
+    else if (e.type === 'go') { $('lights').dataset.on = 'go'; setTimeout(() => { $('lights').hidden = race.state !== 'countdown'; }, 900); message('GO', 0.9, 'big'); sound.beep(880, 0.35); }
     else if (e.type === 'land') { sound.thump(Math.min(3, Math.abs(e.vz || 0))); if (e.air > 0.35) message(`${e.air.toFixed(2)} s of air`, 1.2); }
     else if (e.type === 'crash') message(e.reason === 'Reset' ? 'Marshal!' : e.reason, 1.0, 'warn');
     else if (e.type === 'reset') message('Back on track', 0.8);
     else if (e.type === 'lap') {
       const prev = store.get(bestKey(), null), record = prev == null || e.time < prev;
       if (record) store.set(bestKey(), +e.time.toFixed(3));
+      $('last').className = prev == null ? '' : e.time < prev ? 'ahead' : 'behind';
       $('last').textContent = `Last ${fmt(e.time)}` + (prev != null ? ` (${e.time - prev >= 0 ? '+' : '−'}${Math.abs(e.time - prev).toFixed(2)})` : '');
       message(record ? `${fmt(e.time)} · new best` : fmt(e.time), 2.2, record ? 'good' : '');
       sound.beep(record ? 990 : 660, 0.2);
@@ -210,6 +199,22 @@ function handleEvents() {
   race.events.length = 0;
 }
 
+const DIAL_KMH = 45;
+/** The running order, each car's gap to the leader timed at the same point on the track. */
+function updateTower(dt) {
+  race.cars.forEach((c, i) => { const m = Math.floor(c.sim.st.x); if (m >= 0) passed[i][m] ??= race.time; });
+  if ((towerT -= dt) > 0) return;
+  towerT = 0.25;
+  const order = race.cars.map((c, i) => ({ c, i, place: race.placeOf(c) })).sort((a, b) => a.place - b.place), lead = order[0];
+  order.forEach(({ c, i }, k) => {
+    const li = $('tower').children[k], [chip, name, gap] = li.children, m = Math.floor(c.sim.st.x), t = passed[i][m], t0 = passed[lead.i][m];
+    li.className = i ? '' : 'you';
+    chip.style.background = MAP_COLORS[i];
+    name.textContent = c.name;
+    gap.textContent = c.down ? 'out' : !k ? 'lead' : c.finished != null && lead.c.finished != null ? `+${(c.finished - lead.c.finished).toFixed(1)}` : t != null && t0 != null ? `+${Math.max(0, t - t0).toFixed(1)}` : '–';
+  });
+}
+
 function updateHud(dt) {
   const p = race.player, st = p.sim.st;
   $('lap-time').textContent = race.state === 'countdown' ? '0.00' : fmt(race.state === 'finished' ? p.laps[p.laps.length - 1] : race.lapTime());
@@ -217,14 +222,16 @@ function updateHud(dt) {
   if (cfg.mode === 'race') $('pos').textContent = `${race.placeOf(p)}/${race.cars.length}`;
   $('best').textContent = `Best ${fmt(store.get(bestKey(), null))}`;
   $('speed').textContent = (Math.abs(st.vFwd) * 3.6).toFixed(0);
-  $('thr-bar').style.transform = `scaleY(${Math.abs(input.throttle)})`;
-  $('thr-bar').dataset.neg = String(input.throttle < 0);
-  $('steer-dot').style.transform = `translateX(${-input.steer * 26}px)`;
+  $('dial-v').style.strokeDashoffset = 100 - Math.min(100, Math.abs(st.vFwd) * 3.6 / DIAL_KMH * 100);
+  $('dial-t').style.strokeDashoffset = 100 - Math.abs(input.throttle) * 100;
+  $('dial-t').dataset.neg = String(input.throttle < 0);
+  $('steer-dot').style.transform = `translateX(${-input.steer * 34}px)`;
+  if (cfg.mode === 'race') updateTower(dt);
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('hud-msg').textContent = ''; }
   else if (p.offTime > 0.3) { $('hud-msg').textContent = 'Off the lane'; $('hud-msg').className = 'msg warn'; }
   else if (p.spunTime > 0.2 || (Math.abs(st.yaw) > 2.2 && st.vFwd > 1)) { $('hud-msg').textContent = 'Wrong way'; $('hud-msg').className = 'msg warn'; }
   else if ($('hud-msg').className.includes('warn')) $('hud-msg').textContent = '';
-  drawMap($('hud-map'), circuit, race.cars);
+  drawMap($('hud-map'), circuit, race.cars.map((c, i) => ({ x: c.sim.st.X, y: c.sim.st.Y, color: MAP_COLORS[i], lead: !i })));
   for (const side of ['steer', 'throttle']) {
     const t = input.touch[side], ring = $('ring-' + side);
     ring.hidden = !t;
@@ -284,20 +291,23 @@ function frame(now) {
   input.pressed.clear();
 }
 
+/** A slow swing around the nose of your car, framed in the part of the screen the menu leaves free. */
 function menuCamera(dt) {
-  orbit += dt * 0.12;
-  const W = canvas.clientWidth, H = canvas.clientHeight, m = $('menu').getBoundingClientRect();
-  const side = m.height > H * 0.9, R = Math.max(circuit.sizeX, circuit.sizeY) * 0.55;
-  const k = Math.max(1, 1.45 / ((side ? W - m.width : W) / H), side ? 0 : 1.1 / Math.max(0.2, 1 - m.height / H));
-  const cam = view.camera;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) orbit += dt;
+  const W = canvas.clientWidth, H = canvas.clientHeight, m = $('menu').getBoundingClientRect(), FOV = 38;
+  const side = m.height > H * 0.9, freeW = (side ? W - m.width : W) / H, freeH = side ? 1 : Math.max(0.2, 1 - m.height / H);
+  const per = 2 * Math.tan(FOV * Math.PI / 360), D = Math.max(1.35, 0.95 / (per * freeW), 0.62 / (per * freeH));   // the car fits both ways
+  const p = circuit.pointAt(2.4), z = circuit.height(p.x, p.y), cam = view.camera;
+  const sunny = Math.sign(Math.sin(Math.atan2(view.sunDir.y, view.sunDir.x) - p.heading)) || 1, a = p.heading + sunny * (0.75 + 0.35 * Math.sin(orbit * 0.16));   // from the sunlit side
+  const x = p.x + D * 0.96 * Math.cos(a), y = p.y + D * 0.96 * Math.sin(a);
   cam.up.set(0, 0, 1);
-  cam.position.set(circuit.centerX + k * R * Math.cos(orbit), circuit.centerY + k * R * Math.sin(orbit), circuit.plateau + k * R * 0.55);
-  cam.lookAt(circuit.centerX, circuit.centerY, circuit.plateau);
-  if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
+  cam.position.set(x, y, Math.max(circuit.height(x, y) + 0.15, z + 0.24 * D + 0.04 * Math.sin(orbit * 0.23)));
+  cam.lookAt(p.x - 0.12 * Math.cos(p.heading), p.y - 0.12 * Math.sin(p.heading), z + (side ? 0.2 : 0.13));
+  if (cam.fov !== FOV) { cam.fov = FOV; cam.updateProjectionMatrix(); }
   if (screen === 'menu') cam.setViewOffset(W, H, side ? -m.width / 2 : 0, side ? 0 : m.height / 2, W, H);
-  view.sun.target.position.set(circuit.centerX, circuit.centerY, 0);
+  view.sun.target.position.set(p.x, p.y, z);
   view.sun.position.copy(view.sun.target.position).addScaledVector(view.sunDir, 40);
-  view.stepDust(dt);
+  view.stepDust(dt); view.stepClods(dt);
   view.render(dt);
 }
 
@@ -349,7 +359,7 @@ on('resume', () => { show('race'); last = performance.now(); });
 on('restart', startRace);
 on('again', startRace);
 on('pause-cam', cycleCamera);
-for (const id of ['to-menu', 'to-menu2']) on(id, () => { show('menu'); refreshMenu(); });
+for (const id of ['to-menu', 'to-menu2']) on(id, () => { lineUp(); show('menu'); refreshMenu(); });
 for (const id of ['sound-btn', 'pause-sound']) on(id, () => {
   sound.setOn(!sound.on); store.set('sound', sound.on);
   $('sound-btn').textContent = $('pause-sound').textContent = sound.on ? 'Sound on' : 'Sound off';
@@ -357,7 +367,7 @@ for (const id of ['sound-btn', 'pause-sound']) on(id, () => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode],[data-laps],[data-grip],[data-gfx]');
   if (!b) return;
-  if (b.dataset.mode) { cfg.mode = b.dataset.mode; store.set('mode', cfg.mode); }
+  if (b.dataset.mode) { cfg.mode = b.dataset.mode; store.set('mode', cfg.mode); if (circuit) lineUp(); }
   if (b.dataset.laps) { cfg.laps = +b.dataset.laps; store.set('laps', cfg.laps); }
   if (b.dataset.grip) { cfg.grip = +b.dataset.grip; store.set('grip', cfg.grip); }
   if (b.dataset.gfx) { gfx = +b.dataset.gfx; view.setQuality(gfx); perf.locked = true; store.set('gfx', gfx); }
@@ -379,7 +389,7 @@ window.__game = {
   get race() { return race; }, get circuit() { return circuit; }, get course() { return course; },
   view, input, cfg, startRace, loadTrack,
 };
-Promise.all([loadMujoco({ locateFile: (f) => f }), fetch('loops/index.json').then((r) => r.json())]).then(async ([m, idx]) => {
+Promise.all([loadMujoco({ locateFile: (f) => f }), fetch('loops/index.json').then((r) => r.json()), fontReady()]).then(async ([m, idx]) => {
   mj = m; index = idx;
   if (!index.some((e) => e.seed === cfg.seed)) cfg.seed = index[0].seed;
   await loadTrack(cfg.seed);

@@ -1,39 +1,34 @@
 // Set dressing around a loop: wind-blown grass tufts and rocks, instanced, kept off the lane and its banks.
 import * as THREE from 'three';
-import { canvasTexture, fbm } from './terrainart.js';
+import { fbm } from './terrainart.js';
+import { cutout, plantNormals } from './flora.js';
 import { LANE_W, BANK_RUN, rng32 } from './track.js';
 
 export const wind = { value: 0 };     // shared time uniform for the grass sway
 
-let grassTex = null;
 function bladesTexture() {
-  if (grassTex) return grassTex;
-  grassTex = canvasTexture(128, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
+  return cutout(128, 128, (g, w, h) => {
     const rng = rng32(7);
-    for (let i = 0; i < 26; i++) {
-      const x0 = 20 + rng() * 88, lean = (rng() - 0.5) * 50, top = 8 + rng() * 50, wd = 2 + rng() * 3.5;
-      const grd = g.createLinearGradient(0, h, 0, top);
-      const hue = 62 + rng() * 22, sat = 32 + rng() * 20;
-      grd.addColorStop(0, `hsl(${hue}, ${sat}%, 30%)`); grd.addColorStop(0.5, `hsl(${hue}, ${sat}%, 44%)`); grd.addColorStop(1, `hsl(${hue - 18}, ${sat - 8}%, 66%)`);
+    for (let i = 0; i < 44; i++) {
+      const x0 = 14 + rng() * 100, lean = (rng() - 0.5) * 54, top = 6 + rng() * 74, wd = 1.6 + rng() * 2.4;
+      const grd = g.createLinearGradient(0, h, 0, top), hue = 74 + rng() * 18, sat = 34 + rng() * 14;
+      grd.addColorStop(0, `hsl(${hue}, ${sat}%, 33%)`); grd.addColorStop(0.5, `hsl(${hue}, ${sat}%, 42%)`); grd.addColorStop(1, `hsl(${hue - 16}, ${sat}%, 58%)`);
       g.fillStyle = grd;
       g.beginPath(); g.moveTo(x0 - wd, h); g.quadraticCurveTo(x0 + lean * 0.3, (h + top) / 2, x0 + lean, top); g.quadraticCurveTo(x0 + lean * 0.3 + wd * 0.4, (h + top) / 2, x0 + wd, h); g.fill();
     }
-  });
-  return grassTex;
+  }, [110, 132, 66]);
 }
 
 function grassMaterial() {
-  const m = new THREE.MeshLambertMaterial({ map: bladesTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ map: bladesTexture(), alphaTest: 0.35, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.wind = wind;
+    plantNormals(sh);
     sh.vertexShader = 'uniform float wind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], 0.0);
       float sway = sin(wind * 1.7 + ip.x * 0.6 + ip.y * 0.4) + 0.5 * sin(wind * 3.1 + ip.x * 1.3);
       transformed.x += sway * 0.12 * uv.y * uv.y;
       transformed.y += sway * 0.05 * uv.y * uv.y;`);
-    // a little light through the blades
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.18;\n#include <opaque_fragment>');
   };
   return m;
 }
@@ -59,13 +54,14 @@ export function dress(c, parent, n) {
   // grass: two crossed quads per tuft, rooted at z = 0
   const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateX(Math.PI / 2);
   const cross = quad.clone().rotateZ(Math.PI / 2);
-  const geo = mergeTwo(quad, cross);
+  const geo = mergeTwo(quad, cross), up = geo.attributes.normal;
+  for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 0, 1);          // lit like the ground they grow from, so tufts blend in
   const grass = new THREE.InstancedMesh(geo, grassMaterial(), n);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
   let k = 0;
   for (let i = 0; i < n; i++) {
     const at = pick(); if (!at) continue;
-    const h = 0.07 + rng() * 0.16, w = h * (1.2 + rng() * 0.8);
+    const h = 0.05 + rng() * rng() * 0.17, w = h * (1.5 + rng() * 1.1);
     q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), rng() * Math.PI);
     m4.compose(p.set(at[0], at[1], at[2] - 0.01), q, s.set(w, w, h));
     grass.setMatrixAt(k, m4);

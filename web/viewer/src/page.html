@@ -1,4 +1,5 @@
 <title>Truggy Race Replay</title>
+<meta name="claude:search" content="A 3D replay of 20-lap races by self-driving radio-controlled truggies on dirt loops with jumps. The viewer picks a loop, a rival car, a camera and a playback speed, watches slow-motion replays of jumps and crashes, and sees lap times, a track map and an end card with a lap chart. Looks like TV coverage of an off-road RC race.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
@@ -17,6 +18,8 @@
   --good: #86d993;
   --ghost: #9fe6ff;
   --rival: #e5484d;
+  --map-track: #7d8775;
+  --map-whoops: #d08a52;
   --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Barlow", "Helvetica Neue", Arial, sans-serif;
   --gl: max(16px, env(safe-area-inset-left, 0px));
@@ -69,6 +72,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .inst { display: flex; align-items: flex-end; gap: 10px; }
 #speed { font-size: 40px; font-weight: 700; line-height: 0.9; }
 #speed small { font-size: 14px; color: var(--dim); font-weight: 600; margin-left: 3px; }
+#map { width: 124px; height: 100px; margin-left: auto; background: color-mix(in srgb, var(--slate) 62%, transparent); }
 .gauges { display: grid; gap: 6px; padding: 7px 9px; }
 .g { display: grid; grid-template-columns: 34px 120px; align-items: center; gap: 6px; }
 .bar { position: relative; height: 8px; background: rgba(241, 236, 221, 0.16); }
@@ -132,7 +136,9 @@ details b { color: var(--ink); font-weight: 600; }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--slate); font: 600 18px/1.3 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); text-align: center; padding: 0 var(--gr) 0 var(--gl); }
 #loading b { display: block; color: var(--chalk); font-size: 34px; letter-spacing: 0.04em; margin-bottom: 6px; }
 
+@media (min-width: 640px) { .stats { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 520px) {
+  #map { width: 92px; height: 76px; }
   .box .num { font-size: 20px; } #laptime { font-size: 28px !important; } #speed { font-size: 32px; }
   .g { grid-template-columns: 30px 92px; } #lap-box .num b { font-size: 14px; }
   #tl .lbl { display: none; }
@@ -178,6 +184,7 @@ details b { color: var(--ink); font-weight: 600; }
         <div class="g"><span class="label">Pedal</span><span class="bar" id="thr"><i></i></span></div>
         <div class="g"><span class="label">Steer</span><span class="bar" id="steer"><i></i></span></div>
       </div>
+      <canvas id="map" role="img" aria-label="Track map with the cars"></canvas>
     </div>
   </div>
 

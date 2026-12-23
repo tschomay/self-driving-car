@@ -16,6 +16,10 @@ const TIRE_W = 0.06;            // looks: a truggy's wide tire (the sim's capsul
 const RIM_R = 0.0335;            // the tyre's bead sits on the rim: profile below starts and ends at this radius
 const HUB_Y = 0.106;            // |y| of the hub carrier's inner face (wheel centre at 0.14)
 
+// painted textures are kept and shared between cars: cars come and go with every race
+const painted = new Map();
+const once = (key, make) => { if (!painted.has(key)) painted.set(key, make()); return painted.get(key); };
+
 let shared = null;
 function sharedAssets() {
   if (shared) return shared;
@@ -193,7 +197,7 @@ function livery(scheme, number) {
   const tex = canvasTexture(2048, 1024, (g, W, H) => {
     const U = (x) => ((x - SX0) / (SX1 - SX0)) * W;
     const fade = g.createLinearGradient(U(SX0), 0, U(SX1), 0);
-    fade.addColorStop(0, hex(scheme.b)); fade.addColorStop(0.45, hex(scheme.b)); fade.addColorStop(0.62, hex(scheme.a)); fade.addColorStop(1, hex(scheme.a));
+    fade.addColorStop(0, hex(scheme.b)); fade.addColorStop(0.1, hex(scheme.b)); fade.addColorStop(0.3, hex(scheme.a)); fade.addColorStop(1, hex(scheme.a));
     g.fillStyle = fade; g.fillRect(0, 0, W, H);
     // flames: tongues from the front quarter sweeping back along each side and over the hood
     const flame = (y0, dir, n, len, amp) => {
@@ -237,10 +241,11 @@ function livery(scheme, number) {
 }
 
 const SCHEMES = {
-  1: { a: 0x37d34b, b: 0x1d4fd8, flame: 0xff7418, flame2: 0xffc21a },     // main car: green to blue, orange flames
-  2: { a: 0xf3f1ea, b: 0xc81e2b, flame: 0x15161a, flame2: 0x4a4d55 },     // rival: white to red, black flames
-  3: { a: 0xf2c230, b: 0x15161a, flame: 0xe8431a, flame2: 0xf3f1ea },     // the game's third car: yellow to black, red flames
-  4: { a: 0xf3f1ea, b: 0x7a3fd0, flame: 0x2fd3c4, flame2: 0xf3f1ea },     // fourth: white to purple, teal flames
+  // a: the car's own colour, on most of the shell and the wing, so it reads from any camera; b: the tail
+  1: { a: 0x2fc944, b: 0x1d4fd8, flame: 0xff7418, flame2: 0xffc21a },     // main car: green, blue tail, orange flames
+  2: { a: 0xdc2a30, b: 0xf3f1ea, flame: 0x15161a, flame2: 0x4a4d55 },     // rival: red, white tail, black flames
+  3: { a: 0xf2b81c, b: 0x15161a, flame: 0xe8431a, flame2: 0xf3f1ea },     // the game's third car: yellow, black tail, red flames
+  4: { a: 0x8a46e0, b: 0xf3f1ea, flame: 0x2fd3c4, flame2: 0xf3f1ea },     // fourth: purple, white tail, teal flames
 };
 
 /** The sim's car geometry (record.py writes it into each recording): the old 1/10-size car by default. */
@@ -261,7 +266,7 @@ export function makeCar(color, { ghost = false, number = 1, wheelColor = 0xf3f2e
   const ghostMat = ghost ? hologram() : null;
   const M = (m) => ghostMat ?? m;
   const scheme = SCHEMES[number] ?? SCHEMES[1];
-  const paint = ghostMat ?? new THREE.MeshPhysicalMaterial({ map: livery(scheme, number), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.14, envMapIntensity: 2.4, side: THREE.DoubleSide });
+  const paint = ghostMat ?? new THREE.MeshPhysicalMaterial({ map: once(`livery ${number}`, () => livery(scheme, number)), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.14, envMapIntensity: 1.6, side: THREE.DoubleSide });
   const wheelMat = M(new THREE.MeshStandardMaterial({ color: wheelColor, roughness: 0.42 }));
   const grey = M(new THREE.MeshStandardMaterial({ color: 0x6c7077, roughness: 0.55, metalness: 0.15 }));   // composite towers, wing mount
 
@@ -288,7 +293,7 @@ export function makeCar(color, { ghost = false, number = 1, wheelColor = 0xf3f2e
   const foil = new THREE.Shape([[0.06, 0], [0.02, 0.009], [-0.03, 0.01], [-0.06, 0.004], [-0.065, 0.016], [-0.069, 0.016], [-0.062, -0.001], [0.06, -0.003]].map(([x, z]) => new THREE.Vector2(x, z)));
   const fg = new THREE.ExtrudeGeometry(foil, { depth: 0.25, bevelEnabled: false });
   fg.rotateX(Math.PI / 2); fg.translate(0, 0.125, 0);
-  const wingMat = M(new THREE.MeshPhysicalMaterial({ color: 0x15171a, roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide }));
+  const wingMat = M(new THREE.MeshPhysicalMaterial({ color: scheme.a, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide }));
   const wm = new THREE.Mesh(fg, wingMat); wm.castShadow = !ghost; wing.add(wm);
   for (const sy of [1, -1]) {
     const ep = plate(M(new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: 0.4 })), [[0.065, -0.02], [-0.07, -0.025], [-0.075, 0.03], [0.03, 0.022]], 0.0025, 'xz', sy * 0.126);
@@ -312,7 +317,7 @@ export function makeCar(color, { ghost = false, number = 1, wheelColor = 0xf3f2e
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(RIM_R, RIM_R, 0.057, 32, 1, true), new THREE.MeshStandardMaterial({ color: wheelColor, roughness: 0.42, side: THREE.DoubleSide })); spin.add(rim);
       const back = new THREE.Mesh(new THREE.CircleGeometry(RIM_R, 32), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.7, side: THREE.DoubleSide }));
       back.position.y = -sy * 0.026; back.rotation.x = Math.PI / 2; spin.add(back);   // the wheel's inner face: no seeing through
-      const dish = new THREE.Mesh(new THREE.CircleGeometry(RIM_R, 32), new THREE.MeshStandardMaterial({ map: dishTexture(wheelColor), roughness: 0.38, side: THREE.DoubleSide }));
+      const dish = new THREE.Mesh(new THREE.CircleGeometry(RIM_R, 32), new THREE.MeshStandardMaterial({ map: once(`dish ${wheelColor}`, () => dishTexture(wheelColor)), roughness: 0.38, side: THREE.DoubleSide }));
       dish.position.y = sy * TIRE_W * 0.16; dish.rotation.x = sy * -Math.PI / 2; spin.add(dish);
       const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 6), A.gun);
       hex.position.y = sy * (TIRE_W * 0.16 + 0.004); spin.add(hex);

@@ -1,4 +1,5 @@
 <title>RC Dirt Circuit</title>
+<meta name="claude:search" content="A 3D radio-controlled truggy racing game on a dirt track with jumps, for phone, keyboard or gamepad. The player drives a time trial against a ghost of their best lap, or races three AI cars. Real physics (MuJoCo) runs in the browser. Looks like an off-road RC club track in late-afternoon sun, with a pit-board style menu.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
@@ -39,9 +40,9 @@ h1, h2 { font-family: var(--display); font-weight: 700; margin: 0; text-wrap: ba
 #menu h1 { font-size: 30px; line-height: 1; text-transform: uppercase; }
 #menu h1 span { color: var(--chalk); }
 .sub { color: var(--dim); font-size: 13px; margin: 2px 0 0; }
-.track { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; }
-#menu-map { width: 112px; height: 92px; background: var(--slate-2); border: 1px solid var(--line); }
-.track-pick { display: flex; align-items: center; gap: 8px; }
+.track { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: center; }
+#menu-map { width: 104px; height: 92px; background: var(--slate-2); border: 1px solid var(--line); }
+.track-pick { display: flex; align-items: center; gap: 6px; }
 .track-pick { flex-wrap: wrap; }
 .track-pick .num { font-size: 30px; font-weight: 700; line-height: 1; min-width: 5ch; }
 .track-pick .label { margin-right: 2px; }
@@ -81,33 +82,60 @@ details code { font-size: 12px; color: var(--ink); }
 .boxes { display: flex; gap: 6px; }
 .box { background: color-mix(in srgb, var(--slate) 78%, transparent); padding: 5px 9px 6px; min-width: 50px; }
 .box .num { display: block; font-size: 24px; font-weight: 700; line-height: 1; margin-top: 3px; }
-.clock { text-align: center; }
-#lap-time { font-size: 44px; font-weight: 700; line-height: 0.95; }
+.clock { text-align: center; background: color-mix(in srgb, var(--slate) 78%, transparent); padding: 5px 16px 6px; min-width: 148px; border-bottom: 2px solid var(--chalk); }
+#lap-time { font-size: 40px; font-weight: 700; line-height: 0.95; }
 .clock small { display: block; font: 500 14px/1.25 var(--display); letter-spacing: 0.04em; color: var(--ink); }
 #best { color: var(--chalk); }
+#last.ahead { color: var(--good); } #last.behind { color: var(--warn); }
+#last:empty { display: none; }
 .btns { display: flex; gap: 6px; justify-content: flex-end; pointer-events: auto; }
 .btns button { width: 44px; height: 44px; background: color-mix(in srgb, var(--slate) 78%, transparent); display: grid; place-items: center; }
 .btns svg { width: 22px; height: 22px; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.left { position: relative; }
+#tower { position: absolute; top: 100%; left: 0; list-style: none; margin: 6px 0 0; padding: 4px 0; width: 142px; background: color-mix(in srgb, var(--slate) 72%, transparent); }
+#tower li { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 0 8px 0 0; font: 600 15px/21px var(--display); font-variant-numeric: tabular-nums; }
+#tower li i { height: 15px; }
+#tower li b { font-weight: 500; color: var(--dim); }
+#tower li.you { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+#lights { display: flex; gap: 10px; padding: 9px 12px; margin-bottom: 8px; background: #121614; border-radius: 6px; }
+#lights i { width: 34px; height: 34px; border-radius: 50%; background: #2b302d; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7); }
+@media (max-height: 520px) { #lights { padding: 6px 9px; margin-top: -3vh; } #lights i { width: 24px; height: 24px; } }
+#lights[data-on="1"] i:nth-child(-n+1), #lights[data-on="2"] i:nth-child(-n+2), #lights[data-on="3"] i { background: #ff3b2e; box-shadow: 0 0 16px 2px rgba(255, 59, 46, 0.65); }
+#lights[data-on="go"] i { background: #49e06a; box-shadow: 0 0 18px 3px rgba(73, 224, 106, 0.7); }
 .mid { display: grid; place-items: center; align-content: start; padding-top: 6vh; }
 .msg { font: 700 26px/1.1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; text-align: center; min-height: 1.2em; }
-.msg.big { font-size: 96px; }
+.msg.big { font-size: 84px; }
+@media (max-height: 520px) { .msg.big { font-size: 64px; } }
 .msg.good { color: var(--chalk); }
 .msg.warn { color: var(--warn); }
 .bottom { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; }
-#hud-map { width: 104px; height: 84px; background: color-mix(in srgb, var(--slate) 62%, transparent); }
-.speedo { text-align: center; }
-#speed { font-size: 40px; font-weight: 700; line-height: 0.9; }
-.sticks { justify-self: end; display: flex; gap: 10px; align-items: end; }
-.steer-track { width: 64px; height: 6px; background: color-mix(in srgb, var(--slate) 70%, transparent); position: relative; }
-#steer-dot { position: absolute; left: 27px; top: -3px; width: 10px; height: 12px; background: var(--ink); }
-.thr-track { width: 8px; height: 46px; background: color-mix(in srgb, var(--slate) 70%, transparent); display: flex; align-items: flex-end; }
-#thr-bar { width: 100%; height: 100%; background: var(--chalk); transform-origin: bottom; transform: scaleY(0); }
-#thr-bar[data-neg="true"] { background: var(--warn); }
+#hud-map { width: 116px; height: 94px; background: color-mix(in srgb, var(--slate) 62%, transparent); }
+.speedo { grid-column: 2; position: relative; width: 132px; text-align: center; }
+.speedo svg { display: block; width: 100%; height: auto; overflow: visible; }
+.speedo path { fill: none; stroke-width: 7; stroke-dasharray: 100; }
+.speedo .rail { stroke: color-mix(in srgb, var(--slate) 78%, transparent); stroke-dasharray: none; }
+.speedo .in { stroke-width: 4; }
+#dial-v { stroke: var(--ink); stroke-dashoffset: 100; }
+#dial-t { stroke: var(--good); stroke-dashoffset: 100; }
+#dial-t[data-neg="true"] { stroke: var(--warn); }
+.speedo .read { position: absolute; left: 0; right: 0; bottom: 12px; }
+#speed { display: block; font-size: 38px; font-weight: 700; line-height: 0.9; }
+.speedo .label { color: var(--ink); }
+.steer-track { width: 78px; height: 5px; margin: 7px auto 0; background: color-mix(in srgb, var(--slate) 78%, transparent); position: relative; }
+#steer-dot { position: absolute; left: 34px; top: -3px; width: 10px; height: 11px; background: var(--chalk); }
 .ring { position: absolute; width: 0; height: 0; pointer-events: none; }
 .ring::before { content: ""; position: absolute; border: 2px solid color-mix(in srgb, var(--ink) 45%, transparent); }
 #ring-steer::before { left: -70px; top: -22px; width: 140px; height: 44px; border-radius: 22px; }
 #ring-throttle::before { left: -22px; top: -80px; width: 44px; height: 160px; border-radius: 22px; }
 .ring i { position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+
+@media (max-width: 520px) {
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .clock { justify-self: center; min-width: 96px; padding: 5px 6px 6px; } #lap-time { font-size: 30px; } .clock small { font-size: 13px; }
+  .box { min-width: 44px; padding: 5px 7px 6px; } .boxes, .btns { gap: 4px; } .btns button { width: 40px; }
+  .mid { padding-top: 104px; }
+  .track { grid-template-columns: 92px minmax(0, 1fr); gap: 10px; } #menu-map { width: 92px; height: 80px; } .track-pick { gap: 6px; }
+}
 
 /* ---- overlays ---- */
 .sheet { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--slate) 72%, transparent); padding-left: var(--gl); padding-right: var(--gr); }
@@ -127,9 +155,17 @@ details code { font-size: 12px; color: var(--ink); }
 
   <div id="hud" hidden>
     <div class="top">
-      <div class="boxes">
-        <div class="box"><span class="label">Lap</span><span class="num" id="lap-no">1</span></div>
-        <div class="box" id="pos-box"><span class="label">Pos</span><span class="num" id="pos">1/4</span></div>
+      <div class="left">
+        <div class="boxes">
+          <div class="box"><span class="label">Lap</span><span class="num" id="lap-no">1</span></div>
+          <div class="box" id="pos-box"><span class="label">Pos</span><span class="num" id="pos">1/4</span></div>
+        </div>
+        <ol id="tower" hidden>
+          <li><i></i><span></span><b></b></li>
+          <li><i></i><span></span><b></b></li>
+          <li><i></i><span></span><b></b></li>
+          <li><i></i><span></span><b></b></li>
+        </ol>
       </div>
       <div class="clock"><span class="num" id="lap-time">0.00</span><small id="best">Best –</small><small id="last"></small></div>
       <div class="btns">
@@ -138,13 +174,16 @@ details code { font-size: 12px; color: var(--ink); }
         <button id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
       </div>
     </div>
-    <div class="mid"><div class="msg" id="hud-msg" role="status"></div></div>
+    <div class="mid"><div id="lights" hidden data-on="0"><i></i><i></i><i></i></div><div class="msg" id="hud-msg" role="status"></div></div>
     <div class="bottom">
       <canvas id="hud-map"></canvas>
-      <div class="speedo"><span class="num" id="speed">0</span><span class="label">km/h</span></div>
-      <div class="sticks">
+      <div class="speedo">
+        <svg viewBox="0 0 132 70" aria-hidden="true">
+          <path class="rail" d="M8 66A58 58 0 0 1 124 66"/><path id="dial-v" pathLength="100" d="M8 66A58 58 0 0 1 124 66"/>
+          <path class="rail in" d="M17 66A49 49 0 0 1 115 66"/><path class="in" id="dial-t" pathLength="100" d="M17 66A49 49 0 0 1 115 66"/>
+        </svg>
+        <div class="read"><span class="num" id="speed">0</span><span class="label">km/h</span></div>
         <div class="steer-track"><div id="steer-dot"></div></div>
-        <div class="thr-track"><div id="thr-bar"></div></div>
       </div>
     </div>
     <div class="ring" id="ring-steer" hidden><i></i></div>
